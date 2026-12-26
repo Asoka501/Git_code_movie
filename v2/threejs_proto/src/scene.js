@@ -112,8 +112,8 @@ function drawHUD(t, s) {
   }
 
   // Title card (4.5 - 7.8s)
-  if (t >= 4.5 && t <= 7.8) {
-    const a = Math.min(1, (t - 4.5) / 0.5) * Math.min(1, (7.8 - t) / 0.5);
+  if (t >= 14.5 && t <= 22.8) {
+    const a = Math.min(1, (t - 14.5) / 0.8) * Math.min(1, (22.8 - t) / 0.8);
     hctx.save();
     hctx.globalAlpha = a;
     hctx.textAlign = 'center';
@@ -153,8 +153,8 @@ function drawHUD(t, s) {
   }
 
   // End card
-  if (t >= 93.4) {
-    const a = Math.min(1, (t - 93.4) / 0.8);
+  if (t >= 340.5) {
+    const a = Math.min(1, (t - 340.5) / 1.0);
     hctx.save();
     hctx.globalAlpha = a;
     hctx.textAlign = 'center';
@@ -221,7 +221,7 @@ function renderAtFrame(frameIdx) {
     scene.background.setHex(0x3a527a);
     envArena.visible = true;
     hino.visible = pofu.visible = true;
-    const cp = Math.abs(Math.sin((t - 8) * 1.45));
+    const cp = Math.abs(Math.sin((t - 24) * 1.1));
     hino.position.set(-3.2 + cp * 1.9, 0, 0);
     pofu.position.set(3.2 - cp * 1.9, 0.25 + Math.sin(t * 5) * 0.22, 0);
     hino.rotation.y = Math.PI * 0.5;
@@ -246,18 +246,18 @@ function renderAtFrame(frameIdx) {
       v.visible = true;
       v.position.set(2.4 + idx * 1.0, 1.8 + Math.sin(t * 3 + idx) * 0.45, -1 + (idx % 2));
     });
-    if (t >= 25.5) {
+    if (t >= 87.5) {
       garm.visible = true;
       garm.position.set(4.5, 0, 0.5);
       garm.rotation.y = -Math.PI * 0.4;
     }
-    dutch = dutchAngle(tRaw, 19.2, 29.0, 5.5);
+    dutch = dutchAngle(tRaw, 64.5, 100.0, 5.5);
   } else if (s.id === 4) {
     scene.background.setHex(0x160322);
     envArena.visible = voidSeed.visible = true;
     voidSeed.position.set(0, 2.8, -1.5);
     voidSeed.scale.setScalar(1.5 + prog * 7.5);
-    dutch = dutchAngle(tRaw, 29.0, 35.0, 8.0);
+    dutch = dutchAngle(tRaw, 100.0, 114.0, 8.0);
   } else if (s.id === 5) {
     scene.background.setHex(0x0b1026);
     envRuins.visible = true;
@@ -265,7 +265,7 @@ function renderAtFrame(frameIdx) {
     hino.visible = pofu.visible = true;
     hino.position.set(-1.4, 0, 0);
     pofu.position.set(1.0, 0.2 + Math.sin(t * 3) * 0.15, 0);
-    if (t >= 39.0) {
+    if (t >= 134.0) {
       luna.visible = gald.visible = true;
       luna.position.set(-3.6, 0, 0);
       gald.position.set(-5.4, 0, 0);
@@ -278,19 +278,19 @@ function renderAtFrame(frameIdx) {
     luna.position.set(-3.8, 0, 0);
     hino.position.set(-2.2, 0, 0);
     pofu.position.set(-0.7, 0.25, 0);
-    if (t >= 48.6) {
+    if (t >= 157.0) {
       raika.visible = true;
       raika.position.set(1.4, 0, 0);
       animateCape(raika.userData.cape, t, 0);
     }
-    if (t >= 50.2 && t <= 53.2) {
+    if (t >= 169.5 && t <= 181.5) {
       garm.visible = true;
       garm.position.set(4.5, 0, 0);
     }
   } else if (s.id === 7) {
     scene.background.setHex(0x4a2438);
     envFortress.visible = true;
-    envFortress.userData.gate.scale.z = 1.0 + Math.max(0, (t - 68.5) * 1.4);
+    envFortress.userData.gate.scale.z = 1.0 + Math.max(0, (t - 239.0) * 1.2);
     gald.visible = luna.visible = hino.visible = raika.visible = pofu.visible = true;
     gald.position.set(-6.0, 0, 0);
     luna.position.set(-4.3, 0, 0);
@@ -298,11 +298,11 @@ function renderAtFrame(frameIdx) {
     raika.position.set(-1.0, 0, 0);
     pofu.position.set(0.6, 0.25, 0);
     voidlings.forEach((v, idx) => {
-      v.visible = t < 68.5;
+      v.visible = t < 239.0;
       v.position.set(3.2 + (idx % 3) * 1.1, 1.5 + Math.floor(idx / 3) * 1.1, 0);
     });
   } else if (s.id === 8 || s.id === 9) {
-    scene.background.setHex(s.id === 9 && t > 85 ? 0x3b2458 : 0x0b0318);
+    scene.background.setHex(s.id === 9 && t > 309 ? 0x3b2458 : 0x0b0318);
     envThrone.visible = true;
     envThrone.userData.rings.forEach((r, idx) => {
       r.rotation.z = t * (0.28 + idx * 0.14) * (idx % 2 === 0 ? 1 : -1);
@@ -320,23 +320,23 @@ function renderAtFrame(frameIdx) {
     pofu.position.set(0.6, 0.3 + Math.sin(t * 4) * 0.2, 0);
 
     const stone = s.id === 8
-      ? (t < 73.6 ? 0 : Math.min(1, (t - 73.6) / 0.5))
-      : Math.max(0, 1 - Math.max(0, (t - 79.8) / 0.45));
+      ? (t < 262.2 ? 0 : Math.min(1, (t - 262.2) / 0.6))
+      : Math.max(0, 1 - Math.max(0, (t - 291.0) / 0.6));
     [luna, raika, gald, hino].forEach((c) => {
       setCharacterStone(c, stone);
       animateCape(c.userData.cape, t, stone);
     });
 
-    if (t < 87.3) {
+    if (t < 316.5) {
       nullKing.visible = true;
       nullKing.position.set(4.5, 0.3 + Math.sin(t * 2.2) * 0.25, -0.5);
     }
-    if (s.id === 9 && t >= 85.0 && t <= 87.4) {
+    if (s.id === 9 && t >= 309.5 && t <= 316.8) {
       breakBeam.visible = true;
       breakBeam.position.set(2.9, 1.5, 0);
       breakBeam.scale.set(5.4, 1.2 + Math.sin(t * 20) * 0.35, 1.2);
     }
-    dutch = s.id === 8 ? dutchAngle(tRaw, 70.0, 79.0, 4.5) : 0;
+    dutch = s.id === 8 ? dutchAngle(tRaw, 243.0, 287.0, 4.5) : 0;
   } else {
     scene.background.setHex(0xc98256);
     envArena.visible = true;
@@ -364,10 +364,27 @@ function renderAtFrame(frameIdx) {
 
 window.__renderFrame = renderAtFrame;
 
-let f = 0;
-function animate() {
-  renderAtFrame(f % (master.duration_s * FPS));
-  f++;
+let playing = true;
+let curTime = 0;
+let lastTs = performance.now();
+
+window.__seek = (sec) => {
+  curTime = Math.max(0, Math.min(master.duration_s - 0.05, Number(sec) || 0));
+  renderAtFrame(Math.floor(curTime * FPS));
+};
+window.__setPlaying = (flag) => {
+  playing = Boolean(flag);
+  lastTs = performance.now();
+};
+window.__getState = () => ({ curTime, duration: master.duration_s, playing, scene: getSceneMeta(curTime) });
+
+function animate(now) {
+  const dt = Math.min(0.1, (now - lastTs) / 1000);
+  lastTs = now;
+  if (playing) {
+    curTime = (curTime + dt) % master.duration_s;
+  }
+  renderAtFrame(Math.floor(curTime * FPS));
   requestAnimationFrame(animate);
 }
-animate();
+requestAnimationFrame(animate);

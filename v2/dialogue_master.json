@@ -1,8 +1,8 @@
 {
-  "schema_version": "2.0.0",
-  "project": "星屑ブロウル ～虚空の使者～",
+  "schema_version": "2.1.0",
+  "project": "星屑ブロウル ～虚空の使者～ (Full 347s Canonical Cut)",
   "fps": 24,
-  "duration_s": 96.0,
+  "duration_s": 347.0,
   "tts_engine": {
     "primary": "Irodori-TTS",
     "fallback": "Style-Bert-VITS2",
@@ -22,93 +22,102 @@
     {
       "id": 1,
       "name": "intro",
+      "title_jp": "イントロ",
       "start_s": 0.0,
-      "end_s": 8.0
+      "end_s": 24.0
     },
     {
       "id": 2,
       "name": "arena",
-      "start_s": 8.0,
-      "end_s": 19.0
+      "title_jp": "星屑闘技場",
+      "start_s": 24.0,
+      "end_s": 64.0
     },
     {
       "id": 3,
       "name": "void_seed",
-      "start_s": 19.0,
-      "end_s": 29.0
+      "title_jp": "虚空の種",
+      "start_s": 64.0,
+      "end_s": 100.0
     },
     {
       "id": 4,
       "name": "explosion",
-      "start_s": 29.0,
-      "end_s": 35.0
+      "title_jp": "爆発",
+      "start_s": 100.0,
+      "end_s": 114.0
     },
     {
       "id": 5,
       "name": "ruins",
-      "start_s": 35.0,
-      "end_s": 44.0
+      "title_jp": "廃墟",
+      "start_s": 114.0,
+      "end_s": 145.0
     },
     {
       "id": 6,
       "name": "journey",
-      "start_s": 44.0,
-      "end_s": 55.0
+      "title_jp": "旅路",
+      "start_s": 145.0,
+      "end_s": 187.0
     },
     {
       "id": 7,
       "name": "fortress",
-      "start_s": 55.0,
-      "end_s": 70.0
+      "title_jp": "空中要塞",
+      "start_s": 187.0,
+      "end_s": 243.0
     },
     {
       "id": 8,
       "name": "throne",
-      "start_s": 70.0,
-      "end_s": 79.0
+      "title_jp": "玉座",
+      "start_s": 243.0,
+      "end_s": 287.0
     },
     {
       "id": 9,
       "name": "break",
-      "start_s": 79.0,
-      "end_s": 89.0
+      "title_jp": "星屑ブレイク",
+      "start_s": 287.0,
+      "end_s": 325.0
     },
     {
       "id": 10,
       "name": "epilogue",
-      "start_s": 89.0,
-      "end_s": 96.0
+      "title_jp": "エピローグ",
+      "start_s": 325.0,
+      "end_s": 347.0
     }
   ],
   "impacts_s": [
-    4.6,
-    10.0,
-    12.5,
-    14.6,
-    17.4,
-    19.3,
-    21.8,
-    26.0,
-    30.8,
-    49.0,
-    52.4,
-    58.0,
-    60.6,
-    63.2,
-    65.8,
-    67.4,
-    68.9,
-    73.6,
-    77.5,
-    79.9,
-    85.0,
-    87.2,
-    89.2
+    15.0,
+    34.4,
+    44.0,
+    50.0,
+    64.5,
+    69.4,
+    88.4,
+    105.6,
+    157.6,
+    178.0,
+    194.0,
+    206.8,
+    215.6,
+    224.6,
+    233.6,
+    239.5,
+    262.2,
+    281.0,
+    291.0,
+    309.8,
+    316.2,
+    325.0
   ],
   "cutins": [
     {
-      "start_s": 58.0,
-      "end_s": 59.5,
+      "start_s": 194.0,
+      "end_s": 197.0,
       "title_jp": "爆炎拳",
       "subtitle_en": "BAKUEN-KEN",
       "color_rgb": [
@@ -119,8 +128,8 @@
       "character": "hino"
     },
     {
-      "start_s": 60.6,
-      "end_s": 62.0,
+      "start_s": 206.8,
+      "end_s": 209.8,
       "title_jp": "月光の祈り",
       "subtitle_en": "MOONLIGHT PRAYER",
       "color_rgb": [
@@ -131,8 +140,8 @@
       "character": "luna"
     },
     {
-      "start_s": 63.2,
-      "end_s": 64.6,
+      "start_s": 215.6,
+      "end_s": 218.6,
       "title_jp": "断空斬",
       "subtitle_en": "DANKUU-ZAN",
       "color_rgb": [
@@ -143,8 +152,8 @@
       "character": "gald"
     },
     {
-      "start_s": 65.8,
-      "end_s": 67.2,
+      "start_s": 224.6,
+      "end_s": 227.6,
       "title_jp": "迅雷一閃",
       "subtitle_en": "JINRAI ISSEN",
       "color_rgb": [
@@ -155,8 +164,8 @@
       "character": "raika"
     },
     {
-      "start_s": 67.4,
-      "end_s": 68.7,
+      "start_s": 233.6,
+      "end_s": 236.6,
       "title_jp": "スターライト・ポフ",
       "subtitle_en": "STARLIGHT POFU",
       "color_rgb": [
@@ -169,14 +178,13 @@
   ],
   "lines": [
     {
-      "id": "L001",
+      "scene_id": 1,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "世界のはてに、すべてを呑みこむ、虚空があった。",
-      "start_s": 0.8,
-      "end_s": 3.6,
-      "target_dur_s": 2.8,
+      "start_s": 2.5,
+      "end_s": 6.95,
       "cache_key": "irodori_narrator_deep_46885727f2.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -184,17 +192,18 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L001",
+      "target_dur_s": 4.45
     },
     {
-      "id": "L002",
+      "scene_id": 1,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "それは静かに、星屑の闘技場へと、手を伸ばしていた。",
-      "start_s": 3.8,
-      "end_s": 6.2,
-      "target_dur_s": 2.4,
+      "start_s": 7.5,
+      "end_s": 12.25,
       "cache_key": "irodori_narrator_deep_b2de6570a5.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -202,17 +211,18 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L002",
+      "target_dur_s": 4.75
     },
     {
-      "id": "L003",
+      "scene_id": 2,
       "speaker": "実況",
       "voice_profile": "announcer_bright",
       "emotion": "excited",
       "text": "さあ始まりました！星屑闘技場、エキシビションマッチ！",
-      "start_s": 8.3,
-      "end_s": 11.2,
-      "target_dur_s": 2.9,
+      "start_s": 26.0,
+      "end_s": 30.8,
       "cache_key": "irodori_announcer_bright_c59c64e9b2.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -220,17 +230,18 @@
         255,
         210,
         75
-      ]
+      ],
+      "id": "L003",
+      "target_dur_s": 4.8
     },
     {
-      "id": "L004",
+      "scene_id": 2,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "いくぜポフ！今日こそ、俺が勝つ！",
-      "start_s": 11.4,
-      "end_s": 13.6,
-      "target_dur_s": 2.2,
+      "start_s": 34.4,
+      "end_s": 37.3,
       "cache_key": "irodori_hino_hotblooded_2c18c5bc23.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -238,17 +249,18 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L004",
+      "target_dur_s": 2.9
     },
     {
-      "id": "L005",
+      "scene_id": 2,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
       "text": "ぽふっ！ヒノには負けないもん！",
-      "start_s": 13.8,
-      "end_s": 15.8,
-      "target_dur_s": 2.0,
+      "start_s": 37.4,
+      "end_s": 40.65,
       "cache_key": "irodori_pofu_fairy_e64ba5bd3f.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -256,17 +268,18 @@
         208,
         130,
         255
-      ]
+      ],
+      "id": "L005",
+      "target_dur_s": 3.25
     },
     {
-      "id": "L006",
+      "scene_id": 2,
       "speaker": "実況",
       "voice_profile": "announcer_bright",
       "emotion": "excited",
       "text": "おおっと！これは互角の勝負だあ！",
-      "start_s": 16.2,
-      "end_s": 18.7,
-      "target_dur_s": 2.5,
+      "start_s": 56.6,
+      "end_s": 59.9,
       "cache_key": "irodori_announcer_bright_48696ec713.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -274,17 +287,56 @@
         255,
         210,
         75
-      ]
+      ],
+      "id": "L006",
+      "target_dur_s": 3.3
     },
     {
+      "scene_id": 2,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "やるな…！",
+      "start_s": 60.0,
+      "end_s": 61.5,
+      "cache_key": "irodori_hino_hotblooded_2df78045e8.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
       "id": "L007",
+      "target_dur_s": 1.5
+    },
+    {
+      "scene_id": 2,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "ヒノもね！",
+      "start_s": 61.6,
+      "end_s": 63.6,
+      "cache_key": "irodori_pofu_fairy_1966f20d8c.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L008",
+      "target_dur_s": 2.0
+    },
+    {
+      "scene_id": 3,
       "speaker": "実況",
       "voice_profile": "announcer_bright",
       "emotion": "excited",
       "text": "な、なんだ！空が…裂けていく！",
-      "start_s": 19.2,
-      "end_s": 21.4,
-      "target_dur_s": 2.2,
+      "start_s": 65.0,
+      "end_s": 68.25,
       "cache_key": "irodori_announcer_bright_9a2200cfc4.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -292,17 +344,18 @@
         255,
         210,
         75
-      ]
+      ],
+      "id": "L009",
+      "target_dur_s": 3.25
     },
     {
-      "id": "L008",
+      "scene_id": 3,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "あれは虚空の種！爆ぜれば世界が呑まれます！",
-      "start_s": 21.6,
-      "end_s": 24.0,
-      "target_dur_s": 2.4,
+      "start_s": 69.4,
+      "end_s": 73.55,
       "cache_key": "irodori_luna_priestess_2606f9a6bb.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -310,17 +363,18 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L010",
+      "target_dur_s": 4.15
     },
     {
-      "id": "L009",
+      "scene_id": 3,
       "speaker": "ガルド",
       "voice_profile": "gald_knight",
       "emotion": "stoic",
       "text": "ならば、斬り伏せるまで！",
-      "start_s": 24.2,
-      "end_s": 25.9,
-      "target_dur_s": 1.7,
+      "start_s": 74.6,
+      "end_s": 77.1,
       "cache_key": "irodori_gald_knight_659c01118f.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -328,17 +382,56 @@
         235,
         95,
         95
-      ]
+      ],
+      "id": "L011",
+      "target_dur_s": 2.5
     },
     {
-      "id": "L010",
+      "scene_id": 3,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "なんだか知らねえが、助太刀するぜ！",
+      "start_s": 77.2,
+      "end_s": 80.1,
+      "cache_key": "irodori_hino_hotblooded_de389b6323.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L012",
+      "target_dur_s": 2.9
+    },
+    {
+      "scene_id": 3,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "ぽふーっ！みんなでやっつけよう！",
+      "start_s": 80.2,
+      "end_s": 83.6,
+      "cache_key": "irodori_pofu_fairy_216cd21bb6.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L013",
+      "target_dur_s": 3.4
+    },
+    {
+      "scene_id": 3,
       "speaker": "ガルム",
       "voice_profile": "garm_general",
       "emotion": "menacing_deep",
       "text": "愚かな。虚空に抱かれて、消えるがいい。",
-      "start_s": 26.1,
-      "end_s": 28.8,
-      "target_dur_s": 2.7,
+      "start_s": 88.4,
+      "end_s": 92.25,
       "cache_key": "irodori_garm_general_b56afa9f60.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -346,17 +439,56 @@
         182,
         88,
         245
-      ]
+      ],
+      "id": "L014",
+      "target_dur_s": 3.85
     },
     {
-      "id": "L011",
+      "scene_id": 3,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "くそっ、数が多すぎる！",
+      "start_s": 94.0,
+      "end_s": 96.5,
+      "cache_key": "irodori_hino_hotblooded_439f930994.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L015",
+      "target_dur_s": 2.5
+    },
+    {
+      "scene_id": 3,
+      "speaker": "ルナ",
+      "voice_profile": "luna_priestess",
+      "emotion": "serene",
+      "text": "間に合わない…！",
+      "start_s": 96.6,
+      "end_s": 98.8,
+      "cache_key": "irodori_luna_priestess_d0baa7cc5b.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        118,
+        180,
+        255
+      ],
+      "id": "L016",
+      "target_dur_s": 2.2
+    },
+    {
+      "scene_id": 4,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "みなさん、つかまってーっ！",
-      "start_s": 29.2,
-      "end_s": 31.3,
-      "target_dur_s": 2.1,
+      "start_s": 100.2,
+      "end_s": 103.15,
       "cache_key": "irodori_luna_priestess_0868b457b0.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -364,17 +496,18 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L017",
+      "target_dur_s": 2.95
     },
     {
-      "id": "L012",
+      "scene_id": 4,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "世界は、虚空に呑みこまれた。",
-      "start_s": 32.0,
-      "end_s": 34.8,
-      "target_dur_s": 2.8,
+      "start_s": 105.6,
+      "end_s": 108.7,
       "cache_key": "irodori_narrator_deep_0f39a4c19e.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -382,17 +515,18 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L018",
+      "target_dur_s": 3.1
     },
     {
-      "id": "L013",
+      "scene_id": 5,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "いてて…ここは…？",
-      "start_s": 35.6,
-      "end_s": 37.6,
-      "target_dur_s": 2.0,
+      "start_s": 121.2,
+      "end_s": 123.55,
       "cache_key": "irodori_hino_hotblooded_68eeebe100.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -400,17 +534,18 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L019",
+      "target_dur_s": 2.35
     },
     {
-      "id": "L014",
+      "scene_id": 5,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
       "text": "ぽふ…世界が、なくなっちゃった…",
-      "start_s": 37.8,
-      "end_s": 39.8,
-      "target_dur_s": 2.0,
+      "start_s": 124.4,
+      "end_s": 127.8,
       "cache_key": "irodori_pofu_fairy_a5649c1e21.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -418,35 +553,94 @@
         208,
         130,
         255
-      ]
+      ],
+      "id": "L020",
+      "target_dur_s": 3.4
     },
     {
-      "id": "L015",
+      "scene_id": 5,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
-      "text": "泣くなって。俺たちは生きてる！",
-      "start_s": 40.0,
-      "end_s": 42.1,
-      "target_dur_s": 2.1,
-      "cache_key": "irodori_hino_hotblooded_1ff4b63555.wav",
+      "text": "泣くなって。俺たちは生きてる。まだ終わっちゃいねえ！",
+      "start_s": 128.2,
+      "end_s": 132.5,
+      "cache_key": "irodori_hino_hotblooded_9ce1a85a73.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
       "speaker_color_rgb": [
         255,
         118,
         42
-      ]
+      ],
+      "id": "L021",
+      "target_dur_s": 4.3
     },
     {
-      "id": "L016",
+      "scene_id": 5,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "…うん！",
+      "start_s": 132.6,
+      "end_s": 134.3,
+      "cache_key": "irodori_pofu_fairy_78f4fd183e.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L022",
+      "target_dur_s": 1.7
+    },
+    {
+      "scene_id": 5,
+      "speaker": "ルナ",
+      "voice_profile": "luna_priestess",
+      "emotion": "serene",
+      "text": "ご無事でしたか、ヒノさん、ポフさん。",
+      "start_s": 134.4,
+      "end_s": 137.3,
+      "cache_key": "irodori_luna_priestess_39f6772012.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        118,
+        180,
+        255
+      ],
+      "id": "L023",
+      "target_dur_s": 2.9
+    },
+    {
+      "scene_id": 5,
+      "speaker": "ガルド",
+      "voice_profile": "gald_knight",
+      "emotion": "stoic",
+      "text": "この虚空を呼んだ者がいる。そいつを討たねばならん。",
+      "start_s": 137.4,
+      "end_s": 141.2,
+      "cache_key": "irodori_gald_knight_2eb43d58a5.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        95,
+        95
+      ],
+      "id": "L024",
+      "target_dur_s": 3.8
+    },
+    {
+      "scene_id": 5,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "空中要塞に、虚王ヌルがいるはずです。",
-      "start_s": 42.2,
-      "end_s": 43.9,
-      "target_dur_s": 1.7,
+      "start_s": 141.3,
+      "end_s": 144.85,
       "cache_key": "irodori_luna_priestess_fef90bd66a.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -454,17 +648,18 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L025",
+      "target_dur_s": 3.55
     },
     {
-      "id": "L017",
+      "scene_id": 6,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "一行は要塞をめざし、荒れ地を歩きはじめた。",
-      "start_s": 44.3,
-      "end_s": 46.5,
-      "target_dur_s": 2.2,
+      "start_s": 146.0,
+      "end_s": 150.15,
       "cache_key": "irodori_narrator_deep_4854851be2.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -472,17 +667,37 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L026",
+      "target_dur_s": 4.15
     },
     {
-      "id": "L018",
+      "scene_id": 6,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "ぽふ…なんだか、見られてるような…",
+      "start_s": 151.0,
+      "end_s": 153.8,
+      "cache_key": "irodori_pofu_fairy_81763ba4f8.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L027",
+      "target_dur_s": 2.8
+    },
+    {
+      "scene_id": 6,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "来るぞ！かこまれた！",
-      "start_s": 46.7,
-      "end_s": 48.6,
-      "target_dur_s": 1.9,
+      "start_s": 153.9,
+      "end_s": 156.4,
       "cache_key": "irodori_hino_hotblooded_9e60fa5b35.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -490,17 +705,18 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L028",
+      "target_dur_s": 2.5
     },
     {
-      "id": "L019",
+      "scene_id": 6,
       "speaker": "ライカ",
       "voice_profile": "raika_lightning",
       "emotion": "cheerful_fast",
       "text": "あっぶな〜い！ボクの速さについてこれる？",
-      "start_s": 48.8,
-      "end_s": 51.3,
-      "target_dur_s": 2.5,
+      "start_s": 157.6,
+      "end_s": 160.3,
       "cache_key": "irodori_raika_lightning_96f5901496.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -508,35 +724,151 @@
         65,
         228,
         255
-      ]
+      ],
+      "id": "L029",
+      "target_dur_s": 2.7
     },
     {
-      "id": "L020",
+      "scene_id": 6,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "誰だ、お前は！",
+      "start_s": 160.4,
+      "end_s": 162.1,
+      "cache_key": "irodori_hino_hotblooded_baf2e4a67b.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L030",
+      "target_dur_s": 1.7
+    },
+    {
+      "scene_id": 6,
+      "speaker": "ライカ",
+      "voice_profile": "raika_lightning",
+      "emotion": "cheerful_fast",
+      "text": "ライカ！雷の特急便、お届けにきたよ！",
+      "start_s": 162.2,
+      "end_s": 164.5,
+      "cache_key": "irodori_raika_lightning_bbe9732d59.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        65,
+        228,
+        255
+      ],
+      "id": "L031",
+      "target_dur_s": 2.3
+    },
+    {
+      "scene_id": 6,
+      "speaker": "ルナ",
+      "voice_profile": "luna_priestess",
+      "emotion": "serene",
+      "text": "心強い仲間ですね。ご一緒しましょう。",
+      "start_s": 164.6,
+      "end_s": 168.3,
+      "cache_key": "irodori_luna_priestess_8708a8f3ac.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        118,
+        180,
+        255
+      ],
+      "id": "L032",
+      "target_dur_s": 3.7
+    },
+    {
+      "scene_id": 6,
+      "speaker": "ガルム",
+      "voice_profile": "garm_general",
+      "emotion": "menacing_deep",
+      "text": "ここから先は通さぬ。",
+      "start_s": 169.8,
+      "end_s": 171.1,
+      "cache_key": "irodori_garm_general_490df18098.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        182,
+        88,
+        245
+      ],
+      "id": "L033",
+      "target_dur_s": 1.3
+    },
+    {
+      "scene_id": 6,
       "speaker": "ガルド",
       "voice_profile": "gald_knight",
       "emotion": "stoic",
-      "text": "いまだ、みんな！押し通る！",
-      "start_s": 51.5,
-      "end_s": 53.2,
-      "target_dur_s": 1.7,
-      "cache_key": "irodori_gald_knight_4195ed5fe5.wav",
+      "text": "ならば押し通る！",
+      "start_s": 171.2,
+      "end_s": 173.4,
+      "cache_key": "irodori_gald_knight_76b878a913.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
       "speaker_color_rgb": [
         235,
         95,
         95
-      ]
+      ],
+      "id": "L034",
+      "target_dur_s": 2.2
     },
     {
-      "id": "L021",
+      "scene_id": 6,
+      "speaker": "ガルド",
+      "voice_profile": "gald_knight",
+      "emotion": "stoic",
+      "text": "いまだ、みんな！",
+      "start_s": 178.0,
+      "end_s": 180.2,
+      "cache_key": "irodori_gald_knight_4dea7515ee.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        95,
+        95
+      ],
+      "id": "L035",
+      "target_dur_s": 2.2
+    },
+    {
+      "scene_id": 6,
+      "speaker": "ガルム",
+      "voice_profile": "garm_general",
+      "emotion": "menacing_deep",
+      "text": "ぐぅ…ヌル様…お許しを…！",
+      "start_s": 180.6,
+      "end_s": 183.55,
+      "cache_key": "irodori_garm_general_520c75a1ec.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        182,
+        88,
+        245
+      ],
+      "id": "L036",
+      "target_dur_s": 2.95
+    },
+    {
+      "scene_id": 6,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "よっしゃ、いざ空中要塞へ！",
-      "start_s": 53.4,
-      "end_s": 54.9,
-      "target_dur_s": 1.5,
+      "start_s": 184.2,
+      "end_s": 186.85,
       "cache_key": "irodori_hino_hotblooded_7666d7ca3c.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -544,17 +876,18 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L037",
+      "target_dur_s": 2.65
     },
     {
-      "id": "L022",
+      "scene_id": 7,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "デッキには虚空の兵が、ひしめいていた。",
-      "start_s": 55.3,
-      "end_s": 57.6,
-      "target_dur_s": 2.3,
+      "start_s": 188.0,
+      "end_s": 191.7,
       "cache_key": "irodori_narrator_deep_a710411ca2.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -562,17 +895,18 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L038",
+      "target_dur_s": 3.7
     },
     {
-      "id": "L023",
+      "scene_id": 7,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "ここまで来たんだ。全部ぶっ飛ばす！",
-      "start_s": 57.8,
-      "end_s": 59.6,
-      "target_dur_s": 1.8,
+      "start_s": 191.8,
+      "end_s": 195.35,
       "cache_key": "irodori_hino_hotblooded_683ea980b2.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -580,17 +914,37 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L039",
+      "target_dur_s": 3.55
     },
     {
-      "id": "L024",
+      "scene_id": 7,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "まだまだ！",
+      "start_s": 200.4,
+      "end_s": 202.4,
+      "cache_key": "irodori_hino_hotblooded_2fa53ea427.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L040",
+      "target_dur_s": 2.0
+    },
+    {
+      "scene_id": 7,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "みなさん、私の後ろへ！",
-      "start_s": 60.5,
-      "end_s": 62.0,
-      "target_dur_s": 1.5,
+      "start_s": 206.8,
+      "end_s": 209.45,
       "cache_key": "irodori_luna_priestess_2ca24122e8.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -598,17 +952,18 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L041",
+      "target_dur_s": 2.65
     },
     {
-      "id": "L025",
+      "scene_id": 7,
       "speaker": "ガルド",
       "voice_profile": "gald_knight",
       "emotion": "stoic",
       "text": "俺の剣は、折れはせぬ！",
-      "start_s": 63.1,
-      "end_s": 64.6,
-      "target_dur_s": 1.5,
+      "start_s": 215.6,
+      "end_s": 218.25,
       "cache_key": "irodori_gald_knight_666f96105c.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -616,17 +971,18 @@
         235,
         95,
         95
-      ]
+      ],
+      "id": "L042",
+      "target_dur_s": 2.65
     },
     {
-      "id": "L026",
+      "scene_id": 7,
       "speaker": "ライカ",
       "voice_profile": "raika_lightning",
       "emotion": "cheerful_fast",
       "text": "ボクが一番乗りだよ！",
-      "start_s": 65.7,
-      "end_s": 67.2,
-      "target_dur_s": 1.5,
+      "start_s": 224.6,
+      "end_s": 227.1,
       "cache_key": "irodori_raika_lightning_38e2ce7219.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -634,17 +990,18 @@
         65,
         228,
         255
-      ]
+      ],
+      "id": "L043",
+      "target_dur_s": 2.5
     },
     {
-      "id": "L027",
+      "scene_id": 7,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
       "text": "みんなの分まで、ぽふーっ！",
-      "start_s": 67.4,
-      "end_s": 68.7,
-      "target_dur_s": 1.3,
+      "start_s": 233.6,
+      "end_s": 236.55,
       "cache_key": "irodori_pofu_fairy_fadc0f9b98.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -652,17 +1009,18 @@
         208,
         130,
         255
-      ]
+      ],
+      "id": "L044",
+      "target_dur_s": 2.95
     },
     {
-      "id": "L028",
+      "scene_id": 7,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "あの扉の奥に…ヌルが！",
-      "start_s": 68.8,
-      "end_s": 69.9,
-      "target_dur_s": 1.1,
+      "start_s": 239.5,
+      "end_s": 242.15,
       "cache_key": "irodori_hino_hotblooded_4ae6f1ac7a.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -670,35 +1028,94 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L045",
+      "target_dur_s": 2.65
     },
     {
-      "id": "L029",
+      "scene_id": 8,
       "speaker": "ヌル",
       "voice_profile": "null_voidking",
       "emotion": "cold_regal",
-      "text": "よくぞ来た、戦士たちよ。虚空はすべてを無に戻す。",
-      "start_s": 70.4,
-      "end_s": 72.7,
-      "target_dur_s": 2.3,
-      "cache_key": "irodori_null_voidking_6562b20ba8.wav",
+      "text": "よくぞ来た、戦士たちよ。",
+      "start_s": 248.8,
+      "end_s": 251.6,
+      "cache_key": "irodori_null_voidking_f69d47c48a.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
       "speaker_color_rgb": [
         235,
         70,
         220
-      ]
+      ],
+      "id": "L046",
+      "target_dur_s": 2.8
     },
     {
-      "id": "L030",
+      "scene_id": 8,
+      "speaker": "ヌル",
+      "voice_profile": "null_voidking",
+      "emotion": "cold_regal",
+      "text": "虚空は、すべてを無に戻す。",
+      "start_s": 252.4,
+      "end_s": 255.35,
+      "cache_key": "irodori_null_voidking_7dea2763af.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        70,
+        220
+      ],
+      "id": "L047",
+      "target_dur_s": 2.95
+    },
+    {
+      "scene_id": 8,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "勝手なことを言うな！",
+      "start_s": 256.2,
+      "end_s": 258.7,
+      "cache_key": "irodori_hino_hotblooded_cc4837a089.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L048",
+      "target_dur_s": 2.5
+    },
+    {
+      "scene_id": 8,
+      "speaker": "ヌル",
+      "voice_profile": "null_voidking",
+      "emotion": "cold_regal",
+      "text": "ふん。その程度か。",
+      "start_s": 259.8,
+      "end_s": 262.1,
+      "cache_key": "irodori_null_voidking_d9c4d94fd8.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        70,
+        220
+      ],
+      "id": "L049",
+      "target_dur_s": 2.3
+    },
+    {
+      "scene_id": 8,
       "speaker": "ヌル",
       "voice_profile": "null_voidking",
       "emotion": "cold_regal",
       "text": "ならば、像となるがいい。",
-      "start_s": 72.9,
-      "end_s": 74.6,
-      "target_dur_s": 1.7,
+      "start_s": 262.2,
+      "end_s": 265.0,
       "cache_key": "irodori_null_voidking_79bd0b7a27.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -706,17 +1123,37 @@
         235,
         70,
         220
-      ]
+      ],
+      "id": "L050",
+      "target_dur_s": 2.8
     },
     {
-      "id": "L031",
+      "scene_id": 8,
+      "speaker": "ヌル",
+      "voice_profile": "null_voidking",
+      "emotion": "cold_regal",
+      "text": "小さき者よ。一人で何ができる？",
+      "start_s": 271.0,
+      "end_s": 274.25,
+      "cache_key": "irodori_null_voidking_a8bb1daf1e.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        70,
+        220
+      ],
+      "id": "L051",
+      "target_dur_s": 3.25
+    },
+    {
+      "scene_id": 8,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
       "text": "ぽふ…みんな…みんなぁ…",
-      "start_s": 75.0,
-      "end_s": 77.2,
-      "target_dur_s": 2.2,
+      "start_s": 276.0,
+      "end_s": 278.8,
       "cache_key": "irodori_pofu_fairy_388c6f0894.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -724,17 +1161,18 @@
         208,
         130,
         255
-      ]
+      ],
+      "id": "L052",
+      "target_dur_s": 2.8
     },
     {
-      "id": "L032",
+      "scene_id": 8,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "光が、ひとつ。静かに、灯った。",
-      "start_s": 77.3,
-      "end_s": 78.9,
-      "target_dur_s": 1.6,
+      "start_s": 281.0,
+      "end_s": 284.25,
       "cache_key": "irodori_narrator_deep_b93bf2a749.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -742,35 +1180,75 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L053",
+      "target_dur_s": 3.25
     },
     {
-      "id": "L033",
+      "scene_id": 9,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
-      "text": "ううん…ぽふは、ひとりじゃない！みんなの光が、ここにある！",
-      "start_s": 79.3,
-      "end_s": 81.4,
-      "target_dur_s": 2.1,
-      "cache_key": "irodori_pofu_fairy_5ab2ad5a45.wav",
+      "text": "ううん…ぽふは、ひとりじゃない！",
+      "start_s": 288.6,
+      "end_s": 290.9,
+      "cache_key": "irodori_pofu_fairy_2d5aa1431b.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
       "speaker_color_rgb": [
         208,
         130,
         255
-      ]
+      ],
+      "id": "L054",
+      "target_dur_s": 2.3
     },
     {
-      "id": "L034",
+      "scene_id": 9,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "みんなの光が、ここにある！",
+      "start_s": 291.0,
+      "end_s": 293.95,
+      "cache_key": "irodori_pofu_fairy_dd793c487f.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L055",
+      "target_dur_s": 2.95
+    },
+    {
+      "scene_id": 9,
+      "speaker": "ヒノ",
+      "voice_profile": "hino_hotblooded",
+      "emotion": "passionate",
+      "text": "…へへ。泣き虫が、やるじゃねえか！",
+      "start_s": 296.8,
+      "end_s": 298.9,
+      "cache_key": "irodori_hino_hotblooded_ad2cb51b22.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        255,
+        118,
+        42
+      ],
+      "id": "L056",
+      "target_dur_s": 2.1
+    },
+    {
+      "scene_id": 9,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "みなさんの力を、ひとつに！",
-      "start_s": 81.6,
-      "end_s": 83.2,
-      "target_dur_s": 1.6,
+      "start_s": 299.0,
+      "end_s": 300.9,
       "cache_key": "irodori_luna_priestess_f65a870dbd.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -778,17 +1256,56 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L057",
+      "target_dur_s": 1.9
     },
     {
-      "id": "L035",
+      "scene_id": 9,
+      "speaker": "ガルド",
+      "voice_profile": "gald_knight",
+      "emotion": "stoic",
+      "text": "応！",
+      "start_s": 301.0,
+      "end_s": 301.8,
+      "cache_key": "irodori_gald_knight_fd117f6838.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        95,
+        95
+      ],
+      "id": "L058",
+      "target_dur_s": 0.8
+    },
+    {
+      "scene_id": 9,
+      "speaker": "ライカ",
+      "voice_profile": "raika_lightning",
+      "emotion": "cheerful_fast",
+      "text": "いっくよー！",
+      "start_s": 301.9,
+      "end_s": 303.9,
+      "cache_key": "irodori_raika_lightning_e1d0e34d3f.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        65,
+        228,
+        255
+      ],
+      "id": "L059",
+      "target_dur_s": 2.0
+    },
+    {
+      "scene_id": 9,
       "speaker": "ヌル",
       "voice_profile": "null_voidking",
       "emotion": "cold_regal",
       "text": "無駄だ！すべて無に帰す！",
-      "start_s": 83.4,
-      "end_s": 84.9,
-      "target_dur_s": 1.5,
+      "start_s": 306.8,
+      "end_s": 309.6,
       "cache_key": "irodori_null_voidking_8a1e5a72fb.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -796,17 +1313,18 @@
         235,
         70,
         220
-      ]
+      ],
+      "id": "L060",
+      "target_dur_s": 2.8
     },
     {
-      "id": "L036",
+      "scene_id": 9,
       "speaker": "ポフ",
       "voice_profile": "pofu_fairy",
       "emotion": "gentle_determined",
       "text": "これが、星の光だぁっ！",
-      "start_s": 85.1,
-      "end_s": 86.9,
-      "target_dur_s": 1.8,
+      "start_s": 309.8,
+      "end_s": 312.45,
       "cache_key": "irodori_pofu_fairy_b2d28690de.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -814,17 +1332,37 @@
         208,
         130,
         255
-      ]
+      ],
+      "id": "L061",
+      "target_dur_s": 2.65
     },
     {
-      "id": "L037",
+      "scene_id": 9,
+      "speaker": "ヌル",
+      "voice_profile": "null_voidking",
+      "emotion": "cold_regal",
+      "text": "バカな…虚空が…！",
+      "start_s": 316.2,
+      "end_s": 318.55,
+      "cache_key": "irodori_null_voidking_d3f3702de9.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        235,
+        70,
+        220
+      ],
+      "id": "L062",
+      "target_dur_s": 2.35
+    },
+    {
+      "scene_id": 9,
       "speaker": "ナレーション",
       "voice_profile": "narrator_deep",
       "emotion": "calm_epic",
       "text": "こうして、虚空の使者は、光の中へと消えていった。",
-      "start_s": 87.1,
-      "end_s": 88.9,
-      "target_dur_s": 1.8,
+      "start_s": 320.5,
+      "end_s": 324.85,
       "cache_key": "irodori_narrator_deep_3a533c363b.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -832,17 +1370,18 @@
         225,
         228,
         240
-      ]
+      ],
+      "id": "L063",
+      "target_dur_s": 4.35
     },
     {
-      "id": "L038",
+      "scene_id": 10,
       "speaker": "実況",
       "voice_profile": "announcer_bright",
       "emotion": "excited",
       "text": "みなさん、世界は無事です！勝者は…みんなだーっ！",
-      "start_s": 89.3,
-      "end_s": 91.5,
-      "target_dur_s": 2.2,
+      "start_s": 326.0,
+      "end_s": 330.6,
       "cache_key": "irodori_announcer_bright_896035a4d8.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -850,17 +1389,18 @@
         255,
         210,
         75
-      ]
+      ],
+      "id": "L064",
+      "target_dur_s": 4.6
     },
     {
-      "id": "L039",
+      "scene_id": 10,
       "speaker": "ヒノ",
       "voice_profile": "hino_hotblooded",
       "emotion": "passionate",
       "text": "次は、本気の勝負だぜ、ポフ！",
-      "start_s": 91.7,
-      "end_s": 93.4,
-      "target_dur_s": 1.7,
+      "start_s": 332.0,
+      "end_s": 334.7,
       "cache_key": "irodori_hino_hotblooded_e4c4223a5e.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -868,17 +1408,37 @@
         255,
         118,
         42
-      ]
+      ],
+      "id": "L065",
+      "target_dur_s": 2.7
     },
     {
-      "id": "L040",
+      "scene_id": 10,
+      "speaker": "ポフ",
+      "voice_profile": "pofu_fairy",
+      "emotion": "gentle_determined",
+      "text": "ぽふっ！望むところだよ！",
+      "start_s": 334.8,
+      "end_s": 337.1,
+      "cache_key": "irodori_pofu_fairy_6ab369399e.wav",
+      "ducking_db": -6.0,
+      "lipsync_mode": "rms_envelope",
+      "speaker_color_rgb": [
+        208,
+        130,
+        255
+      ],
+      "id": "L066",
+      "target_dur_s": 2.3
+    },
+    {
+      "scene_id": 10,
       "speaker": "ルナ",
       "voice_profile": "luna_priestess",
       "emotion": "serene",
       "text": "ふふ…これからも、ずっと一緒に。",
-      "start_s": 93.6,
-      "end_s": 95.3,
-      "target_dur_s": 1.7,
+      "start_s": 337.2,
+      "end_s": 340.6,
       "cache_key": "irodori_luna_priestess_9604318834.wav",
       "ducking_db": -6.0,
       "lipsync_mode": "rms_envelope",
@@ -886,7 +1446,9 @@
         118,
         180,
         255
-      ]
+      ],
+      "id": "L067",
+      "target_dur_s": 3.4
     }
   ]
 }

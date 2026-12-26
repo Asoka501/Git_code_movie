@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>星屑ブロウル 〜虚空の使者〜 (Full 5:47) | Git_code_movie</title>
+  <style>
+    :root { --bg: #080412; --card: #140c26; --accent: #f0a8ff; --gold: #ffe08a; --text: #f4f2fa; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Noto Sans CJK JP", sans-serif;
+      background: radial-gradient(circle at 50% 0%, #241046 0%, var(--bg) 62%);
+      color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      padding: 20px 14px 40px;
+    }
+    header { text-align: center; max-width: 960px; margin-bottom: 14px; }
+    h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 3.6vw, 2.2rem); color: var(--gold); letter-spacing: 0.04em; }
+    p.sub { margin: 0; opacity: 0.85; font-size: 0.92rem; }
+    .player-wrap {
+      width: 100%; max-width: 1120px; aspect-ratio: 16 / 9;
+      border-radius: 14px; overflow: hidden; border: 1px solid rgba(240,168,255,0.3);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.68); background: #000;
+    }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .controls {
+      width: 100%; max-width: 1120px; margin-top: 12px; padding: 12px 14px;
+      border-radius: 12px; background: rgba(20,12,38,0.88); border: 1px solid rgba(255,255,255,0.12);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .bar-row { display: flex; align-items: center; gap: 12px; }
+    button {
+      cursor: pointer; border: 0; border-radius: 999px; font-weight: 600;
+      padding: 7px 14px; font-size: 0.86rem; background: linear-gradient(135deg, #b85cff, #ff8f5c); color: #fff;
+    }
+    button.chip {
+      background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.14);
+      padding: 5px 10px; font-size: 0.78rem;
+    }
+    button.chip:hover { background: rgba(240,168,255,0.22); }
+    input[type="range"] { flex: 1; accent-color: #d875ff; }
+    .time { font-variant-numeric: tabular-nums; font-size: 0.86rem; opacity: 0.9; min-width: 96px; text-align: right; }
+    .scenes { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+    a.btn {
+      text-decoration: none; padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: 0.88rem;
+      background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.16);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>星屑ブロウル 〜虚空の使者〜（フル尺 5分47秒 / 全67セリフ）</h1>
+    <p class="sub">100% Pure Code 3D Toon Cinema — Three.js WebGL + UnrealBloom + dialogue_master.json (347.0s)</p>
+  </header>
+
+  <div class="player-wrap">
+    <iframe id="player" src="./v2/threejs_proto/index.html" allow="fullscreen" title="Stardust Brawl 3D WebGL Cinema"></iframe>
+  </div>
+
+  <div class="controls">
+    <div class="bar-row">
+      <button id="playBtn">一時停止</button>
+      <input id="seek" type="range" min="0" max="347" step="0.1" value="0" />
+      <span id="timeLabel" class="time">0:00 / 5:47</span>
+    </div>
+    <div id="sceneBtns" class="scenes"></div>
+  </div>
+
+  <div class="actions">
+    <a class="btn" href="./v2/threejs_proto/index.html">フル画面で開く</a>
+    <a class="btn" href="https://github.com/Asoka501/Git_code_movie">GitHub リポジトリ</a>
+    <a class="btn" href="./v2/DESIGN.md">v2 設計書</a>
+  </div>
+
+  <script>
+    const SCENES = [
+      [1, 'イントロ', 0], [2, '星屑闘技場', 24], [3, '虚空の種', 64], [4, '爆発', 100], [5, '廃墟', 114],
+      [6, '旅路', 145], [7, '空中要塞', 187], [8, '玉座', 243], [9, '星屑ブレイク', 287], [10, 'エピローグ', 325],
+    ];
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const iframe = document.getElementById('player');
+    const playBtn = document.getElementById('playBtn');
+    const seek = document.getElementById('seek');
+    const timeLabel = document.getElementById('timeLabel');
+    const sceneBtns = document.getElementById('sceneBtns');
+
+    SCENES.forEach(([id, label, sec]) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = `${id}. ${label}`;
+      b.onclick = () => iframe.contentWindow?.__seek?.(sec);
+      sceneBtns.appendChild(b);
+    });
+
+    let playing = true;
+    playBtn.onclick = () => {
+      playing = !playing;
+      iframe.contentWindow?.__setPlaying?.(playing);
+      playBtn.textContent = playing ? '一時停止' : '再生';
+    };
+    seek.oninput = () => iframe.contentWindow?.__seek?.(Number(seek.value));
+    setInterval(() => {
+      const st = iframe.contentWindow?.__getState?.();
+      if (!st) return;
+      seek.value = st.curTime.toFixed(1);
+      timeLabel.textContent = `${fmt(st.curTime)} / ${fmt(st.duration)}`;
+    }, 200);
+  </script>
+</body>
+</html>

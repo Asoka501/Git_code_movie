@@ -1,137 +1,945 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>星屑ブロウル 〜虚空の使者〜 | Full-Screen Code Cinema</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code WebGL Recreation</title>
   <style>
-    :root { --gold: #ffe08a; --accent: #d875ff; --text: #f6f4ff; }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #05020a; color: var(--text);
-      font-family: system-ui, -apple-system, "Noto Sans CJK JP", sans-serif;
+      width: 100vw; height: 100vh; overflow: hidden;
+      background: #020306; color: #f5f1e6;
+      font-family: "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+      user-select: none;
     }
     #stage, #hud {
-      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
     }
-    #stage canvas, #hud {
-      width: 100%; height: 100%; display: block;
-    }
-    #hud { pointer-events: none; }
-    /* Minimal floating cinema controls */
+    #hud { pointer-events: none; z-index: 2; }
     #chrome {
-      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
-      width: min(1060px, calc(100vw - 20px));
-      padding: 8px 12px; border-radius: 12px;
-      background: rgba(8, 5, 18, 0.62); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.14);
-      display: flex; flex-direction: column; gap: 6px;
-      opacity: 0.28; transition: opacity 0.25s ease; z-index: 20;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 14px 20px 16px;
+      background: linear-gradient(to top, rgba(2,4,10,0.88), rgba(2,4,10,0.0));
+      transition: opacity 0.35s ease;
     }
-    #chrome:hover, #chrome.pinned { opacity: 0.96; }
-    .row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    #chrome.dim { opacity: 0.14; }
+    #chrome:hover { opacity: 1 !important; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     button {
-      cursor: pointer; border: 0; border-radius: 999px; font-weight: 600;
-      padding: 6px 12px; font-size: 0.8rem; white-space: nowrap;
-      background: linear-gradient(135deg, #b85cff, #ff8f5c); color: #fff;
+      background: rgba(20, 26, 38, 0.78);
+      border: 1px solid rgba(226, 198, 128, 0.42);
+      color: #f4e6c2; padding: 6px 13px; border-radius: 6px;
+      font-size: 13px; cursor: pointer; letter-spacing: 0.04em;
+      backdrop-filter: blur(8px);
+      transition: background 0.18s, border-color 0.18s;
     }
-    button.chip {
-      background: rgba(255,255,255,0.10); color: var(--text);
-      border: 1px solid rgba(255,255,255,0.16); padding: 4px 9px; font-size: 0.72rem;
+    button:hover { background: rgba(45, 58, 78, 0.92); border-color: #f0d080; }
+    button.active { background: rgba(185, 146, 56, 0.35); border-color: #f7d982; color: #fff8df; }
+    #scrub {
+      flex: 1; min-width: 160px; accent-color: #e6c368; cursor: pointer; height: 4px;
     }
-    button.chip:hover { background: rgba(216,117,255,0.32); }
-    button.chip.active { background: rgba(255,224,138,0.28); border-color: var(--gold); color: var(--gold); }
-    input[type="range"] { flex: 1; accent-color: #d875ff; cursor: pointer; }
-    .time { font-variant-numeric: tabular-nums; font-size: 0.78rem; min-width: 82px; text-align: right; opacity: 0.92; }
-    .scenes { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-    .scenes::-webkit-scrollbar { display: none; }
+    #timeLabel {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: #d9cfb4; min-width: 88px; text-align: right;
+    }
+    .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { font-size: 11px; padding: 4px 9px; white-space: nowrap; }
+    #startOverlay {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: radial-gradient(circle at center, rgba(10,18,24,0.68), rgba(2,3,6,0.92));
+      transition: opacity 0.6s ease;
+    }
+    #startOverlay.hidden { opacity: 0; pointer-events: none; }
+    #startTitle {
+      font-size: clamp(22px, 3.6vw, 42px); letter-spacing: 0.22em; color: #f4df9e;
+      text-shadow: 0 0 28px rgba(230,190,90,0.45);
+      text-align: center; padding: 0 20px;
+    }
+    #startSub {
+      font-size: 13px; color: #b7c2cc; letter-spacing: 0.14em; text-align: center;
+    }
+    #startBtn {
+      padding: 12px 32px; font-size: 15px; border-radius: 999px;
+      background: linear-gradient(135deg, rgba(206,166,70,0.9), rgba(140,104,34,0.9));
+      border: 1px solid #ffebb0; color: #120d02; font-weight: 700;
+      box-shadow: 0 0 28px rgba(230,186,84,0.38);
+    }
   </style>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
       }
     }
   </script>
 </head>
 <body>
-  <div id="stage"></div>
+  <canvas id="stage"></canvas>
   <canvas id="hud"></canvas>
 
-  <div id="chrome" class="pinned">
+  <div id="startOverlay">
+    <div id="startTitle">映画『ゼルダの伝説』トレーラー</div>
+    <div id="startSub">100% PURE CODE — Three.js WebGL / GLSL / Web Audio API (2:19)</div>
+    <button id="startBtn">▶ 音付きで再生開始</button>
+  </div>
+
+  <div id="chrome">
     <div class="row">
-      <button id="playBtn">一時停止</button>
-      <button id="audioBtn" class="chip">🔇 音をONにする</button>
-      <input id="seek" type="range" min="0" max="347" step="0.1" value="0" />
-      <span id="timeLabel" class="time">0:00 / 5:47</span>
-      <button id="fsBtn" class="chip">全画面</button>
+      <button id="playBtn">⏸ 一時停止</button>
+      <button id="audioBtn">🔇 音ON</button>
+      <input id="scrub" type="range" min="0" max="138.5" step="0.05" value="0" />
+      <span id="timeLabel">0:00 / 2:19</span>
+      <button id="fsBtn">⛶ 全画面</button>
     </div>
-    <div id="sceneBtns" class="scenes"></div>
+    <div class="chips" id="chips"></div>
   </div>
 
   <script type="module">
-    window.__DATA_URL = './v2/dialogue_master.json';
-  </script>
-  <script type="module" src="./v2/threejs_proto/src/scene.js"></script>
-  <script>
-    const SCENES = [
-      [1, 'イントロ', 0], [2, '星屑闘技場', 24], [3, '虚空の種', 64], [4, '爆発', 100], [5, '廃墟', 114],
-      [6, '旅路', 145], [7, '空中要塞', 187], [8, '玉座', 243], [9, '星屑ブレイク', 287], [10, 'エピローグ', 325],
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // TRAILER TIMELINE (138.5s / 2:19 — Exact Beat Map)
+    // =========================================================================
+    const DURATION = 138.5;
+    const SHOTS = [
+      { id: 1,  t0: 0.0,   t1: 9.0,   label: '01 霧の峰' },
+      { id: 2,  t0: 9.0,   t1: 15.0,  label: '02 ハイラル平原' },
+      { id: 3,  t0: 15.0,  t1: 29.0,  label: '03 深い森' },
+      { id: 4,  t0: 29.0,  t1: 35.0,  label: '04 ブラッドムーン' },
+      { id: 5,  t0: 35.0,  t1: 46.0,  label: '05 厄災の書' },
+      { id: 6,  t0: 46.0,  t1: 62.0,  label: '06 闇と希望' },
+      { id: 7,  t0: 62.0,  t1: 73.0,  label: '07 湖畔の騎行' },
+      { id: 8,  t0: 73.0,  t1: 84.0,  label: '08 トライフォース' },
+      { id: 9,  t0: 84.0,  t1: 89.0,  label: '09 大広間' },
+      { id: 10, t0: 89.0,  t1: 96.0,  label: '10 勇気の抜刀' },
+      { id: 11, t0: 96.0,  t1: 109.0, label: '11 蒼き神殿' },
+      { id: 12, t0: 109.0, t1: 122.0, label: '12 幕開け' },
+      { id: 13, t0: 122.0, t1: 138.5, label: '13 タイトル' },
     ];
-    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const chrome = document.getElementById('chrome');
+
+    const SUBTITLES = [
+      { t0: 20.0, t1: 26.5, jp: 'かつて知る世界は――' },
+      { t0: 32.5, t1: 39.0, jp: '変わりゆく　大いなる悪が' },
+      { t0: 39.5, t1: 46.0, jp: '目を覚まし' },
+      { t0: 46.2, t1: 50.2, jp: 'すべてが' },
+      { t0: 50.4, t1: 55.0, jp: '失われるだろう' },
+      { t0: 59.0, t1: 64.5, jp: 'だが　希望は消えない' },
+      { t0: 74.0, t1: 79.0, jp: '伝説の聖三角　“トライフォース”' },
+      { t0: 79.4, t1: 85.2, jp: '三つの力を象徴する　神の遺物' },
+      { t0: 90.0, t1: 95.5, jp: 'そして　“勇気”' },
+      { t0: 109.2, t1: 115.2, jp: 'ただ一つの伝説が始まる' },
+      { t0: 119.0, t1: 123.5, jp: '時は来た' },
+    ];
+
+    // =========================================================================
+    // RENDERER / CAMERA / HUD SETUP
+    // =========================================================================
+    const stageCanvas = document.getElementById('stage');
+    const hudCanvas = document.getElementById('hud');
+    const hctx = hudCanvas.getContext('2d');
+
+    const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x16222c, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 240);
+
+    let W = window.innerWidth, H = window.innerHeight;
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      renderer.setSize(W, H, false);
+      hudCanvas.width = Math.floor(W * Math.min(window.devicePixelRatio || 1, 2));
+      hudCanvas.height = Math.floor(H * Math.min(window.devicePixelRatio || 1, 2));
+      hctx.setTransform(Math.min(window.devicePixelRatio || 1, 2), 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
+      camera.aspect = W / H;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Soft circular bokeh particle texture
+    function makeGlowTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const r = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+      r.addColorStop(0, inner);
+      r.addColorStop(0.45, 'rgba(255,245,210,0.45)');
+      r.addColorStop(1, outer);
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    const bokehTex = makeGlowTex();
+
+    // =========================================================================
+    // PROCEDURAL GLSL SKY DOME (Volumetric Clouds, Blood Moon, Twilight, Dawn)
+    // =========================================================================
+    const skyUniforms = {
+      uTime: { value: 0 },
+      uTop: { value: new THREE.Color(0x0b1622) },
+      uMid: { value: new THREE.Color(0x2d4a5d) },
+      uBot: { value: new THREE.Color(0x88a4b2) },
+      uCloudMix: { value: 0.55 },
+      uMoonMix: { value: 0.0 },
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(150, 32, 24),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uTop, uMid, uBot;
+          uniform float uCloudMix, uMoonMix;
+          varying vec3 vDir;
+
+          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p){
+            vec2 i = floor(p), f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i+vec2(1,0)), u.x),
+                       mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y);
+          }
+          float fbm(vec2 p){
+            float v = 0.0, a = 0.5;
+            for(int i=0;i<5;i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
+            return v;
+          }
+          void main(){
+            float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
+            vec3 col = mix(uBot, uMid, smoothstep(0.32, 0.56, h));
+            col = mix(col, uTop, smoothstep(0.56, 0.96, h));
+
+            vec2 uv = vDir.xz / (max(vDir.y, 0.05) + 0.35);
+            float cl = fbm(uv * 2.1 + vec2(uTime * 0.018, uTime * 0.009));
+            float cloudAlpha = smoothstep(0.42, 0.78, cl) * uCloudMix * smoothstep(0.35, 0.62, h);
+            vec3 cloudCol = mix(vec3(0.86, 0.91, 0.96), vec3(0.95, 0.25, 0.20), uMoonMix);
+            col = mix(col, cloudCol, cloudAlpha * 0.55);
+
+            // Blood Moon disc in Shot 4
+            if (uMoonMix > 0.01) {
+              vec3 moonDir = normalize(vec3(0.24, 0.22, -0.94));
+              float d = dot(normalize(vDir), moonDir);
+              float disc = smoothstep(0.986, 0.9885, d);
+              float halo = pow(max(d, 0.0), 22.0);
+              float crater = fbm(vDir.xy * 18.0);
+              col += vec3(0.95, 0.22, 0.14) * halo * 0.85 * uMoonMix;
+              col = mix(col, vec3(0.98, 0.42, 0.26) * (0.72 + 0.38 * crater), disc * uMoonMix);
+            }
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      }),
+    );
+    scene.add(skyDome);
+
+    // Lighting rig
+    const keyLight = new THREE.DirectionalLight(0xfff1cf, 2.2);
+    keyLight.position.set(14, 18, 12);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x78b8ff, 1.2);
+    rimLight.position.set(-14, 8, -12);
+    scene.add(rimLight);
+    const ambLight = new THREE.AmbientLight(0x3a4a5e, 1.15);
+    scene.add(ambLight);
+
+    // Ambient floating dust / fireflies (2,000 circular bokeh particles)
+    const P_COUNT = 2000;
+    const pPos = new Float32Array(P_COUNT * 3);
+    const pSpd = new Float32Array(P_COUNT);
+    for (let i = 0; i < P_COUNT; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 60;
+      pPos[i * 3 + 1] = Math.random() * 20 - 1;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 50 - 6;
+      pSpd[i] = 0.5 + Math.random() * 1.4;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      size: 0.26, map: bokehTex, color: 0xffe8a8, transparent: true, opacity: 0.65,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // =========================================================================
+    // SCENE GROUPS (1:1 Cinematic Environments)
+    // =========================================================================
+    const grpAlpine = new THREE.Group();
+    const grpField = new THREE.Group();
+    const grpForest = new THREE.Group();
+    const grpBlood = new THREE.Group();
+    const grpLake = new THREE.Group();
+    const grpTriforce = new THREE.Group();
+    const grpHall = new THREE.Group();
+    const grpSword = new THREE.Group();
+    const grpShrine = new THREE.Group();
+    const grpTitle = new THREE.Group();
+    scene.add(grpAlpine, grpField, grpForest, grpBlood, grpLake, grpTriforce, grpHall, grpSword, grpShrine, grpTitle);
+    const ALL_GRPS = [grpAlpine, grpField, grpForest, grpBlood, grpLake, grpTriforce, grpHall, grpSword, grpShrine, grpTitle];
+
+    // --- 1. Alpine Peaks & Mist ---
+    const peakMat = new THREE.MeshStandardMaterial({ color: 0x1d2d3b, roughness: 0.88 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xd9e6f0, roughness: 0.65 });
+    [
+      [-18, 0, -28, 12, 16], [-6, 0, -34, 15, 21], [8, 0, -30, 13, 18], [22, 0, -26, 12, 15],
+      [-12, 0, -20, 9, 10], [12, 0, -22, 10, 11],
+    ].forEach(([x, y, z, r, h]) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), peakMat);
+      m.position.set(x, h * 0.45 - 3, z);
+      const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.46, h * 0.46, 7), snowMat);
+      s.position.set(x, h * 0.72 - 3, z);
+      grpAlpine.add(m, s);
+    });
+    const mistSheets = [];
+    for (let i = 0; i < 6; i++) {
+      const mp = new THREE.Mesh(
+        new THREE.PlaneGeometry(75, 16),
+        new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xc2d4e2, transparent: true, opacity: 0.22, depthWrite: false }),
+      );
+      mp.position.set((i % 2 === 0 ? -8 : 8), 1 + i * 1.4, -10 - i * 4.5);
+      grpAlpine.add(mp);
+      mistSheets.push(mp);
+    }
+
+    // --- 2. Hyrule Field & Distant Castle ---
+    const grass = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 120, 48, 48),
+      new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.92 }),
+    );
+    grass.rotation.x = -Math.PI * 0.5;
+    const gPos = grass.geometry.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      const x = gPos.getX(i), y = gPos.getY(i);
+      gPos.setZ(i, Math.sin(x * 0.08) * Math.cos(y * 0.07) * 1.8 - 0.5);
+    }
+    grass.geometry.computeVertexNormals();
+    grpField.add(grass);
+    const castleSil = new THREE.Group();
+    castleSil.position.set(-16, 0.5, -42);
+    const silMat = new THREE.MeshStandardMaterial({ color: 0x455864, roughness: 0.85 });
+    [[-4, 5, 2.2], [-1.5, 8.5, 2.8], [1.5, 12.5, 3.2], [4.5, 7.2, 2.4]].forEach(([cx, ch, cw]) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cw), silMat);
+      b.position.set(cx, ch * 0.5, 0);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(cw * 0.72, ch * 0.5, 4), silMat);
+      sp.position.set(cx, ch + ch * 0.25, 0);
+      sp.rotation.y = Math.PI * 0.25;
+      castleSil.add(b, sp);
+    });
+    grpField.add(castleSil);
+    // Rider silhouettes
+    const riders = new THREE.Group();
+    const riderMat = new THREE.MeshStandardMaterial({ color: 0x1a2618, roughness: 0.9 });
+    for (let i = 0; i < 2; i++) {
+      const horse = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 6, 10), riderMat);
+      horse.rotation.x = Math.PI * 0.5;
+      horse.position.set(i * 1.4 - 0.6, 0.75, -i * 1.6);
+      const person = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.65, 6, 10), riderMat);
+      person.position.set(i * 1.4 - 0.6, 1.5, -i * 1.6);
+      riders.add(horse, person);
+    }
+    grpField.add(riders);
+
+    // --- 3. Deep Deku Forest + Volumetric God Rays ---
+    const forestFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 70),
+      new THREE.MeshStandardMaterial({ color: 0x162216, roughness: 0.95 }),
+    );
+    forestFloor.rotation.x = -Math.PI * 0.5;
+    grpForest.add(forestFloor);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x261d16, roughness: 0.96 });
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2;
+      const dist = 5.5 + (i % 4) * 3.8;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 16, 10), trunkMat);
+      tr.position.set(Math.cos(ang) * dist * 1.4, 7.5, Math.sin(ang) * dist * 0.9 - 9);
+      grpForest.add(tr);
+    }
+    // Volumetric diagonal god rays
+    for (let i = 0; i < 6; i++) {
+      const ray = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 18, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xd9f2b8, transparent: true, opacity: 0.085, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      ray.position.set(-10 + i * 4.2, 8.5, -8 - (i % 2) * 3);
+      ray.rotation.z = -0.34;
+      grpForest.add(ray);
+    }
+    // Little forest spirit silhouettes (Korok-inspired wood masks)
+    const spirits = new THREE.Group();
+    const spiritMat = new THREE.MeshStandardMaterial({ color: 0x4b5c34, roughness: 0.8 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x6ea63c, roughness: 0.6, side: THREE.DoubleSide });
+    for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 6, 8), spiritMat);
+      body.position.y = 0.52;
+      const mask = new THREE.Mesh(new THREE.CircleGeometry(0.30, 8), leafMat);
+      mask.position.set(0, 0.72, 0.25);
+      sp.add(body, mask);
+      sp.position.set(-3.6 + i * 1.8, 0, -3.5 - (i % 2) * 1.5);
+      spirits.add(sp);
+    }
+    grpForest.add(spirits);
+
+    // --- 4. Blood Moon Spire ---
+    const bloodSpireMat = new THREE.MeshStandardMaterial({ color: 0x0a0406, roughness: 0.9 });
+    [[-6.5, 11, -14], [1.5, 15, -18], [8.5, 9, -15]].forEach(([bx, bh, bz]) => {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, bh, 2.2), bloodSpireMat);
+      t.position.set(bx, bh * 0.5, bz);
+      const r = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5.2, 4), bloodSpireMat);
+      r.position.set(bx, bh + 2.6, bz); r.rotation.y = Math.PI * 0.25;
+      grpBlood.add(t, r);
+    });
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 6), bloodSpireMat);
+    balcony.position.set(0, 0.2, -3);
+    const watcher = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 12), new THREE.MeshStandardMaterial({ color: 0x7688a2, roughness: 0.7 }));
+    watcher.position.set(-1.6, 2.0, -2.6);
+    grpBlood.add(balcony, watcher);
+
+    // --- 7. Lake Crossing Vista (GLSL Water Reflection) ---
+    const waterUniforms = { uTime: { value: 0 } };
+    const lakeWater = new THREE.Mesh(
+      new THREE.PlaneGeometry(160, 120, 1, 1),
+      new THREE.ShaderMaterial({
+        uniforms: waterUniforms,
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `
+          uniform float uTime; varying vec2 vUv;
+          void main(){
+            float w = sin(vUv.x * 65.0 + uTime * 2.2) * 0.5 + sin(vUv.y * 90.0 - uTime * 1.6) * 0.5;
+            vec3 col = mix(vec3(0.08, 0.20, 0.30), vec3(0.32, 0.52, 0.68), smoothstep(0.0, 1.0, vUv.y));
+            col += vec3(0.28, 0.42, 0.52) * smoothstep(0.65, 1.0, w) * 0.22;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      }),
+    );
+    lakeWater.rotation.x = -Math.PI * 0.5;
+    lakeWater.position.y = -0.2;
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(160, 12), new THREE.MeshStandardMaterial({ color: 0x9e9278, roughness: 0.95 }));
+    beach.rotation.x = -Math.PI * 0.5;
+    beach.position.set(0, 0.0, -8);
+    grpLake.add(lakeWater, beach);
+    for (const [lx, lh] of [[-24, 15], [-8, 12], [18, 18], [32, 14]]) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(14, lh, 6), peakMat);
+      m.position.set(lx, lh * 0.45, -36);
+      grpLake.add(m);
+    }
+    const lakeRiders = riders.clone();
+    lakeRiders.position.set(-10, 0.05, -7);
+    grpLake.add(lakeRiders);
+
+    // --- 8. Golden Radiant Triforce ---
+    const triforce = new THREE.Group();
+    const triMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffd54f, metalness: 0.94, roughness: 0.14, clearcoat: 1.0,
+      emissive: 0xffa800, emissiveIntensity: 0.68,
+    });
+    const triShape = new THREE.Shape();
+    triShape.moveTo(0, 1.05); triShape.lineTo(-1.12, -0.9); triShape.lineTo(1.12, -0.9); triShape.closePath();
+    const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 3 });
+    triGeo.center();
+    const tTop = new THREE.Mesh(triGeo, triMat); tTop.position.set(0, 1.02, 0);
+    const tL = new THREE.Mesh(triGeo, triMat); tL.position.set(-1.12, -0.94, 0);
+    const tR = new THREE.Mesh(triGeo, triMat); tR.position.set(1.12, -0.94, 0);
+    const triGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.5, 9.5),
+      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffd970, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    triGlow.position.z = -0.35;
+    triforce.add(triGlow, tTop, tL, tR);
+    grpTriforce.add(triforce);
+
+    // --- 9. Grand Castle Throne Hall ---
+    const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 38), new THREE.MeshStandardMaterial({ color: 0x3b3634, roughness: 0.45, metalness: 0.2 }));
+    hallFloor.rotation.x = -Math.PI * 0.5;
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 34), new THREE.MeshStandardMaterial({ color: 0x7c1c20, roughness: 0.8 }));
+    carpet.position.set(0, 0.03, -6);
+    grpHall.add(hallFloor, carpet);
+    for (const sx of [-7.5, 7.5]) {
+      for (let i = 0; i < 6; i++) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 14, 12), new THREE.MeshStandardMaterial({ color: 0x4b4642, roughness: 0.72 }));
+        col.position.set(sx, 7, -i * 4.5 + 4);
+        grpHall.add(col);
+      }
+    }
+    for (const wx of [-4.2, 0, 4.2]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 12), new THREE.MeshBasicMaterial({ color: 0xe6eff6 }));
+      win.position.set(wx, 6.8, -20);
+      grpHall.add(win);
+    }
+    const hallCrest = triforce.clone();
+    hallCrest.scale.setScalar(0.55);
+    hallCrest.position.set(0, 6.4, -18.5);
+    grpHall.add(hallCrest);
+
+    // --- 10. Courage & The Gleaming Blade ---
+    const swordGrp = new THREE.Group();
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.18, 0); bladeShape.lineTo(0.18, 0);
+    bladeShape.lineTo(0.13, 3.8); bladeShape.lineTo(0, 4.6); bladeShape.lineTo(-0.13, 3.8); bladeShape.closePath();
+    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+    bladeGeo.center();
+    const bladeMesh = new THREE.Mesh(bladeGeo, new THREE.MeshPhysicalMaterial({ color: 0xd8e4f0, metalness: 0.96, roughness: 0.14, clearcoat: 1.0 }));
+    bladeMesh.position.y = 1.6;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 0.28), new THREE.MeshStandardMaterial({ color: 0x3a4864, metalness: 0.85, roughness: 0.25 }));
+    guard.position.y = -0.68;
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x1d2b44, roughness: 0.6 }));
+    hilt.position.y = -1.25;
+    const glint = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 3.2),
+      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    glint.position.set(0.05, 2.9, 0.25);
+    swordGrp.add(bladeMesh, guard, hilt, glint);
+    swordGrp.rotation.z = -0.32;
+    grpSword.add(swordGrp);
+
+    // --- 11. Cyan Underground Shrine ---
+    const shFloor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x0b1622, roughness: 0.6 }));
+    shFloor.rotation.x = -Math.PI * 0.5;
+    grpShrine.add(shFloor);
+    for (const sx of [-4.5, 4.5]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10, 0.4), new THREE.MeshStandardMaterial({ color: 0x102030, roughness: 0.5 }));
+      panel.position.set(sx, 5, -12);
+      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0x38d8ff }));
+      rune.position.set(sx, 5.2, -11.6);
+      const r2 = rune.clone(); r2.position.y = 7.4;
+      grpShrine.add(panel, rune, r2);
+    }
+    const shrineMist = new THREE.Mesh(new THREE.PlaneGeometry(38, 12), new THREE.MeshBasicMaterial({ map: bokehTex, color: 0x4ca8cc, transparent: true, opacity: 0.22, depthWrite: false }));
+    shrineMist.position.set(0, 1.5, -8);
+    grpShrine.add(shrineMist);
+
+    // --- 13. Title Backdrop Glow ---
+    const titleSpot = new THREE.Mesh(
+      new THREE.PlaneGeometry(46, 26),
+      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0x1d5866, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    titleSpot.position.set(0, 0, -14);
+    grpTitle.add(titleSpot);
+
+    // =========================================================================
+    // REAL-TIME WEB AUDIO API ORCHESTRAL TRAILER SCORE
+    // =========================================================================
+    class TrailerAudio {
+      constructor() {
+        this.ctx = null; this.enabled = false; this.lastStep = -1; this.curShot = 0;
+        this.master = null; this.padOscs = []; this.padFilter = null;
+        this.noise = null;
+      }
+      enable() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AC();
+          this.ctx = ctx;
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -10; comp.ratio.value = 6;
+          this.master = ctx.createGain(); this.master.gain.value = 0.72;
+          comp.connect(this.master); this.master.connect(ctx.destination);
+
+          // Lush orchestral hall impulse
+          const len = Math.floor(ctx.sampleRate * 2.8);
+          const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const d = ir.getChannelData(ch);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+          }
+          const rev = ctx.createConvolver(); rev.buffer = ir;
+          const revG = ctx.createGain(); revG.gain.value = 0.42;
+          rev.connect(revG); revG.connect(comp);
+
+          this.bgm = ctx.createGain(); this.bgm.gain.value = 0.44;
+          this.bgm.connect(comp); this.bgm.connect(rev);
+          this.sfx = ctx.createGain(); this.sfx.gain.value = 0.78;
+          this.sfx.connect(comp); this.sfx.connect(rev);
+
+          const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+          const nd = nb.getChannelData(0);
+          for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+          this.noise = nb;
+
+          this.padFilter = ctx.createBiquadFilter();
+          this.padFilter.type = 'lowpass'; this.padFilter.frequency.value = 540;
+          this.padFilter.connect(this.bgm);
+
+          [38, 50, 57, 62, 65].forEach((m, i) => {
+            const o = ctx.createOscillator();
+            o.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+            o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+            o.detune.value = (i - 2) * 7;
+            const g = ctx.createGain(); g.gain.value = 0.08;
+            o.connect(g); g.connect(this.padFilter); o.start();
+            this.padOscs.push(o);
+          });
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.enabled = true;
+        this.master.gain.setTargetAtTime(0.72, this.ctx.currentTime, 0.1);
+        return true;
+      }
+      disable() {
+        this.enabled = false;
+        if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+        return false;
+      }
+      toggle() { return this.enabled ? this.disable() : this.enable(); }
+      _hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+      _braam(notes = [38, 45, 50], amp = 0.28, dur = 2.4) {
+        const ctx = this.ctx, t0 = ctx.currentTime;
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+        f.frequency.setValueAtTime(140, t0); f.frequency.exponentialRampToValueAtTime(1600, t0 + 0.18);
+        f.frequency.exponentialRampToValueAtTime(190, t0 + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.1);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        f.connect(g); g.connect(this.sfx);
+        notes.forEach((m, i) => {
+          const o = ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.value = this._hz(m); o.detune.value = (i - 1) * 9;
+          o.connect(f); o.start(t0); o.stop(t0 + dur + 0.1);
+        });
+      }
+      _timpani(amp = 0.42) {
+        const ctx = this.ctx, t0 = ctx.currentTime;
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(118, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.18);
+        g.gain.setValueAtTime(amp, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.72);
+        o.connect(g); g.connect(this.bgm); o.start(t0); o.stop(t0 + 0.75);
+      }
+      _harp(m, amp = 0.13, dur = 2.2) {
+        const ctx = this.ctx, t0 = ctx.currentTime;
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = this._hz(m);
+        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        o.connect(g); g.connect(this.bgm); o.start(t0); o.stop(t0 + dur + 0.05);
+      }
+      update(t, shotId, playing) {
+        if (!this.enabled || !this.ctx || !playing) return;
+        const now = this.ctx.currentTime;
+        if (shotId !== this.curShot) {
+          this.curShot = shotId;
+          // Iconic cinematic shot chords & hits
+          const chords = {
+            1: [38, 50, 57, 62, 69], 2: [43, 50, 55, 59, 62], 3: [38, 45, 50, 57, 62],
+            4: [36, 42, 48, 54, 60], 5: [33, 39, 45, 51, 57], 6: [38, 45, 50, 53, 57],
+            7: [43, 50, 55, 59, 67], 8: [46, 53, 58, 62, 65], 9: [38, 45, 50, 54, 57],
+            10: [50, 57, 62, 66, 69], 11: [36, 43, 48, 51, 55], 12: [38, 45, 50, 57, 62],
+            13: [38, 50, 54, 57, 62],
+          };
+          const ch = chords[shotId] || chords[1];
+          this.padOscs.forEach((o, i) => o.frequency.setTargetAtTime(this._hz(ch[i]), now, 0.45));
+          this.padFilter.frequency.setTargetAtTime(shotId === 8 || shotId === 10 || shotId === 13 ? 1900 : (shotId === 4 || shotId === 5 ? 420 : 880), now, 0.5);
+
+          if (shotId === 4 || shotId === 5 || shotId === 12) this._braam([33, 40, 45], 0.34, 2.8);
+          if (shotId === 10 || shotId === 13) this._braam([38, 45, 50, 54], 0.36, 3.2);
+          if (shotId === 8) [62, 66, 69, 74, 78, 81].forEach((n, idx) => setTimeout(() => { if (this.enabled) this._harp(n, 0.14, 2.6); }, idx * 140));
+        }
+
+        // Dynamic pulse per act
+        const stepDur = shotId >= 7 && shotId <= 11 ? 0.46 : 0.92;
+        const step = Math.floor(t / stepDur);
+        if (step !== this.lastStep) {
+          this.lastStep = step;
+          if (shotId === 1 || shotId === 3 || shotId === 7 || shotId === 8) {
+            const notes = shotId === 8 ? [62, 66, 69, 74] : [62, 69, 65, 74];
+            this._harp(notes[step % 4], 0.08, 2.0);
+          }
+          if (shotId === 4 || shotId === 9 || shotId === 10 || shotId === 11) {
+            this._timpani(shotId === 10 ? 0.42 : 0.28);
+          }
+        }
+      }
+    }
+    const audio = new TrailerAudio();
+
+    // =========================================================================
+    // SCENE & HUD RENDERER
+    // =========================================================================
+    function getShot(t) {
+      for (const s of SHOTS) if (t >= s.t0 && t < s.t1) return s;
+      return SHOTS[SHOTS.length - 1];
+    }
+
+    function renderAt(t) {
+      const s = getShot(t);
+      const p = Math.max(0, Math.min(1, (t - s.t0) / Math.max(0.01, s.t1 - s.t0)));
+      ALL_GRPS.forEach((g) => { g.visible = false; });
+
+      skyUniforms.uTime.value = t;
+      skyUniforms.uMoonMix.value = s.id === 4 ? 1.0 : 0.0;
+      skyUniforms.uCloudMix.value = s.id === 5 || s.id === 6 || s.id === 13 ? 0.15 : 0.65;
+
+      // Ambient particles
+      const pa = pGeo.attributes.position.array;
+      for (let i = 0; i < P_COUNT; i++) {
+        pa[i * 3 + 1] += 0.008 * pSpd[i];
+        if (pa[i * 3 + 1] > 18) pa[i * 3 + 1] = -0.5;
+      }
+      pGeo.attributes.position.needsUpdate = true;
+      particles.visible = s.id !== 5 && s.id !== 6;
+      pMat.color.setHex(s.id === 3 ? 0xc2f299 : (s.id === 4 ? 0xff5a3c : (s.id === 11 ? 0x52e0ff : 0xffe49e)));
+
+      if (s.id === 1) {
+        grpAlpine.visible = true;
+        skyUniforms.uTop.value.setHex(0x1b2d3c); skyUniforms.uMid.value.setHex(0x4b6a7c); skyUniforms.uBot.value.setHex(0xa8bec9);
+        scene.fog.color.setHex(0x708b99); scene.fog.density = 0.022;
+        mistSheets.forEach((m, i) => { m.position.x = Math.sin(t * 0.25 + i) * 6; });
+        camera.position.set(Math.sin(t * 0.18) * 3.5, 4.2 + p * 1.4, 12 - p * 4.5);
+        camera.lookAt(0, 5.2, -26);
+      } else if (s.id === 2) {
+        grpField.visible = true;
+        skyUniforms.uTop.value.setHex(0x3b6fa2); skyUniforms.uMid.value.setHex(0x88b4cc); skyUniforms.uBot.value.setHex(0xd4e2c2);
+        scene.fog.color.setHex(0x9ab8b4); scene.fog.density = 0.012;
+        riders.position.set(0, 0.2, -2 - p * 16);
+        camera.position.set(2.5 - p * 1.5, 3.2, 6 - p * 14);
+        camera.lookAt(-6, 3.0, -32);
+      } else if (s.id === 3) {
+        grpForest.visible = true;
+        skyUniforms.uTop.value.setHex(0x0c1a10); skyUniforms.uMid.value.setHex(0x243b24); skyUniforms.uBot.value.setHex(0x1a2818);
+        scene.fog.color.setHex(0x182618); scene.fog.density = 0.036;
+        spirits.children.forEach((sp, i) => { sp.position.y = Math.abs(Math.sin(t * 2.2 + i)) * 0.25; });
+        camera.position.set(-2 + p * 4.5, 2.4, 6.5 - p * 3.8);
+        camera.lookAt(0, 2.2, -9);
+      } else if (s.id === 4) {
+        grpBlood.visible = true;
+        skyUniforms.uTop.value.setHex(0x120406); skyUniforms.uMid.value.setHex(0x4a1012); skyUniforms.uBot.value.setHex(0x180508);
+        scene.fog.color.setHex(0x26080a); scene.fog.density = 0.025;
+        camera.position.set(-1.5 + p * 2.2, 2.6, 5.2 - p * 1.4);
+        camera.lookAt(2.4, 4.6, -18);
+      } else if (s.id === 5 || s.id === 6) {
+        skyUniforms.uTop.value.setHex(0x020204); skyUniforms.uMid.value.setHex(0x050508); skyUniforms.uBot.value.setHex(0x020204);
+        scene.fog.color.setHex(0x020204); scene.fog.density = 0.04;
+        camera.position.set(0, 2, 10); camera.lookAt(0, 2, 0);
+      } else if (s.id === 7) {
+        grpLake.visible = true;
+        waterUniforms.uTime.value = t;
+        skyUniforms.uTop.value.setHex(0x285685); skyUniforms.uMid.value.setHex(0x7ca2be); skyUniforms.uBot.value.setHex(0xcbd8df);
+        scene.fog.color.setHex(0x88a8bc); scene.fog.density = 0.011;
+        lakeRiders.position.x = -12 + p * 22;
+        camera.position.set(-2 + p * 4, 2.6, 12.5);
+        camera.lookAt(lakeRiders.position.x * 0.4, 1.8, -12);
+      } else if (s.id === 8) {
+        grpTriforce.visible = true;
+        skyUniforms.uTop.value.setHex(0x09080c); skyUniforms.uMid.value.setHex(0x1c140e); skyUniforms.uBot.value.setHex(0x090705);
+        scene.fog.color.setHex(0x100c08); scene.fog.density = 0.025;
+        triforce.rotation.y = Math.sin(t * 0.9) * 0.65;
+        triforce.position.y = 0.25 + Math.sin(t * 1.8) * 0.2;
+        camera.position.set(0, 0.4, 8.8 - p * 1.8);
+        camera.lookAt(0, 0.2, 0);
+      } else if (s.id === 9) {
+        grpHall.visible = true;
+        skyUniforms.uTop.value.setHex(0x1c1a18); skyUniforms.uMid.value.setHex(0x3a342e); skyUniforms.uBot.value.setHex(0x161412);
+        scene.fog.color.setHex(0x282420); scene.fog.density = 0.022;
+        camera.position.set(0, 3.6, 10 - p * 6);
+        camera.lookAt(0, 3.8, -18);
+      } else if (s.id === 10) {
+        grpSword.visible = true;
+        skyUniforms.uTop.value.setHex(0x30485e); skyUniforms.uMid.value.setHex(0x7c8e9e); skyUniforms.uBot.value.setHex(0x2c363e);
+        scene.fog.color.setHex(0x4a5e6e); scene.fog.density = 0.018;
+        swordGrp.rotation.z = -0.58 + p * 0.46;
+        swordGrp.rotation.y = -0.4 + p * 0.7;
+        camera.position.set(1.2 - p * 0.8, 1.4, 7.2 - p * 1.8);
+        camera.lookAt(0, 1.6, 0);
+      } else if (s.id === 11) {
+        grpShrine.visible = true;
+        skyUniforms.uTop.value.setHex(0x040d18); skyUniforms.uMid.value.setHex(0x0c2434); skyUniforms.uBot.value.setHex(0x040c14);
+        scene.fog.color.setHex(0x081a28); scene.fog.density = 0.03;
+        camera.position.set(Math.sin(t * 0.6) * 2.4, 3.4, 8 - p * 4.5);
+        camera.lookAt(0, 4.0, -12);
+      } else if (s.id === 12) {
+        grpBlood.visible = t < 116;
+        skyUniforms.uTop.value.setHex(0x020306); skyUniforms.uMid.value.setHex(0x0b1218); skyUniforms.uBot.value.setHex(0x020306);
+        scene.fog.color.setHex(0x04060a); scene.fog.density = 0.032;
+        camera.position.set(0, 2.2, 8.5 - p * 2);
+        camera.lookAt(0, 2.2, -10);
+      } else {
+        grpTitle.visible = true;
+        skyUniforms.uTop.value.setHex(0x020608); skyUniforms.uMid.value.setHex(0x06161c); skyUniforms.uBot.value.setHex(0x010304);
+        scene.fog.color.setHex(0x02080a); scene.fog.density = 0.025;
+        camera.position.set(0, 0, 10); camera.lookAt(0, 0, -12);
+      }
+
+      renderer.render(scene, camera);
+      drawHUD(t, s, p);
+    }
+
+    function drawHUD(t, s, p) {
+      hctx.clearRect(0, 0, W, H);
+      const barH = Math.round(H * 0.11);
+      hctx.fillStyle = '#000';
+      hctx.fillRect(0, 0, W, barH);
+      hctx.fillRect(0, H - barH, W, barH);
+
+      // Opening tribute credits (Shot 1)
+      if (t >= 1.2 && t <= 4.4) {
+        const a = Math.sin(Math.min(1, (t - 1.2) / 3.2) * Math.PI);
+        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+        hctx.fillStyle = '#f4f7fa';
+        hctx.font = `600 ${Math.round(H * 0.055)}px Georgia, serif`;
+        hctx.fillText('PURE CODE CINEMA', W / 2, H * 0.51);
+        hctx.restore();
+      }
+      if (t >= 5.0 && t <= 8.6) {
+        const a = Math.sin(Math.min(1, (t - 5.0) / 3.6) * Math.PI);
+        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+        hctx.fillStyle = '#f6f2e8';
+        hctx.font = `600 ${Math.round(H * 0.048)}px Georgia, serif`;
+        hctx.fillText('THE LEGEND TRIBUTE', W / 2, H * 0.51);
+        hctx.restore();
+      }
+
+      // Dark evil prophecy visual flash (Shot 5)
+      if (s.id === 5) {
+        const a = Math.min(1, p * 2.2) * (1 - Math.max(0, (p - 0.72) / 0.28));
+        hctx.save(); hctx.globalAlpha = a * 0.9;
+        hctx.fillStyle = '#060303';
+        hctx.fillRect(0, barH, W, H - barH * 2);
+        // Glowing red eyes inside darkness
+        hctx.fillStyle = '#e62218';
+        hctx.shadowColor = '#ff2200'; hctx.shadowBlur = 32;
+        hctx.beginPath(); hctx.ellipse(W * 0.46, H * 0.47, 16, 7, 0.2, 0, Math.PI * 2); hctx.fill();
+        hctx.beginPath(); hctx.ellipse(W * 0.54, H * 0.47, 16, 7, -0.2, 0, Math.PI * 2); hctx.fill();
+        hctx.restore();
+      }
+
+      // Subtitles matching the official Japanese trailer
+      for (const sub of SUBTITLES) {
+        if (t >= sub.t0 && t <= sub.t1) {
+          const a = Math.min(1, (t - sub.t0) / 0.35) * Math.min(1, (sub.t1 - t) / 0.35);
+          hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+          hctx.fillStyle = '#f6f3ec';
+          hctx.shadowColor = 'rgba(0,0,0,0.92)'; hctx.shadowBlur = 14;
+          hctx.font = `600 ${Math.max(18, Math.round(H * 0.044))}px "Noto Serif CJK JP", serif`;
+          hctx.fillText(sub.jp, W / 2, H - barH - Math.round(H * 0.075));
+          hctx.restore();
+        }
+      }
+
+      // Shot 12 headline
+      if (t >= 109.2 && t <= 115.2) {
+        const a = Math.min(1, (t - 109.2) / 0.5) * Math.min(1, (115.2 - t) / 0.6);
+        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+        hctx.fillStyle = '#f0e6cc'; hctx.shadowColor = 'rgba(0,0,0,0.85)'; hctx.shadowBlur = 18;
+        hctx.font = `500 ${Math.round(H * 0.032)}px Georgia, serif`;
+        hctx.fillText('BUT ONLY ONE', W / 2, H * 0.43);
+        hctx.font = `700 ${Math.round(H * 0.078)}px Georgia, serif`;
+        hctx.fillText('LEGEND', W / 2, H * 0.52);
+        hctx.restore();
+      }
+
+      // Shot 13 Metallic Gold/Silver Title Logo Sweep + Release Date
+      if (t >= 123.5 && t <= 132.5) {
+        const a = Math.min(1, (t - 123.5) / 1.4) * Math.min(1, (132.5 - t) / 1.0);
+        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+        const grad = hctx.createLinearGradient(W * 0.3, H * 0.38, W * 0.7, H * 0.58);
+        grad.addColorStop(0, '#9e8855'); grad.addColorStop(0.5, '#fff3c4'); grad.addColorStop(1, '#7c6a42');
+        hctx.fillStyle = grad;
+        hctx.shadowColor = 'rgba(110, 210, 220, 0.35)'; hctx.shadowBlur = 24;
+        hctx.font = `600 ${Math.round(H * 0.03)}px Georgia, serif`;
+        hctx.fillText('THE LEGEND OF', W / 2, H * 0.39);
+        hctx.font = `700 ${Math.round(H * 0.145)}px Georgia, serif`;
+        hctx.fillText('ZELDA', W / 2, H * 0.54);
+        hctx.font = `500 ${Math.round(H * 0.038)}px "Noto Serif CJK JP", serif`;
+        hctx.fillStyle = '#dce6e4';
+        hctx.fillText('ゼルダの伝説', W / 2, H * 0.62);
+        hctx.restore();
+      }
+      if (t >= 133.0) {
+        const a = Math.min(1, (t - 133.0) / 0.8);
+        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
+        hctx.fillStyle = '#f2e8cf';
+        hctx.font = `600 ${Math.round(H * 0.068)}px "Noto Serif CJK JP", serif`;
+        hctx.fillText('2027年4月29日(木・祝)', W / 2, H * 0.48);
+        hctx.font = `500 ${Math.round(H * 0.034)}px "Noto Serif CJK JP", serif`;
+        hctx.fillStyle = '#d4cbb6';
+        hctx.fillText('全国劇場公開', W / 2, H * 0.56);
+        hctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // UI & LOOP
+    // =========================================================================
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');
-    const fsBtn = document.getElementById('fsBtn');
-    const seek = document.getElementById('seek');
+    const scrub = document.getElementById('scrub');
     const timeLabel = document.getElementById('timeLabel');
-    const sceneBtns = document.getElementById('sceneBtns');
+    const fsBtn = document.getElementById('fsBtn');
+    const chipsDiv = document.getElementById('chips');
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const chrome = document.getElementById('chrome');
 
-    let fadeTimer = null;
-    const wakeChrome = () => {
-      chrome.classList.add('pinned');
-      clearTimeout(fadeTimer);
-      fadeTimer = setTimeout(() => chrome.classList.remove('pinned'), 3200);
-    };
-    window.addEventListener('pointermove', wakeChrome);
-    wakeChrome();
-
-    const chips = [];
-    SCENES.forEach(([id, label, sec]) => {
+    SHOTS.forEach((s) => {
       const b = document.createElement('button');
-      b.className = 'chip';
-      b.textContent = `${id}.${label}`;
-      b.onclick = () => { window.__seek?.(sec); wakeChrome(); };
-      sceneBtns.appendChild(b);
-      chips.push({ id, b });
+      b.className = 'chip'; b.textContent = s.label;
+      b.onclick = () => { curTime = s.t0; scrub.value = curTime; };
+      chipsDiv.appendChild(b);
     });
 
-    let playing = true;
+    let playing = false, curTime = 0, lastTs = performance.now(), dimTimer = null;
+    function fmt(sec) {
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+    function bumpChrome() {
+      chrome.classList.remove('dim');
+      clearTimeout(dimTimer);
+      dimTimer = setTimeout(() => { if (playing) chrome.classList.add('dim'); }, 2800);
+    }
+    window.addEventListener('mousemove', bumpChrome);
+
+    startBtn.onclick = () => {
+      startOverlay.classList.add('hidden');
+      audio.enable();
+      audioBtn.textContent = '🔊 音ON'; audioBtn.classList.add('active');
+      playing = true; lastTs = performance.now(); bumpChrome();
+    };
     playBtn.onclick = () => {
-      playing = !playing;
-      window.__setPlaying?.(playing);
-      playBtn.textContent = playing ? '一時停止' : '再生';
-      wakeChrome();
+      playing = !playing; lastTs = performance.now();
+      playBtn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';
     };
     audioBtn.onclick = () => {
-      const on = window.__toggleAudio?.();
-      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音をONにする';
-      wakeChrome();
+      const on = audio.toggle();
+      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音ON';
+      audioBtn.classList.toggle('active', on);
     };
+    scrub.oninput = () => { curTime = Number(scrub.value) || 0; };
     fsBtn.onclick = () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-      else document.exitFullscreen?.();
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
     };
-    seek.oninput = () => window.__seek?.(Number(seek.value));
-    setInterval(() => {
-      const st = window.__getState?.();
-      if (!st) return;
-      seek.value = st.curTime.toFixed(1);
-      timeLabel.textContent = `${fmt(st.curTime)} / ${fmt(st.duration)}`;
-      chips.forEach((c) => c.b.classList.toggle('active', c.id === st.scene.id));
-    }, 180);
+
+    function loop(now) {
+      const dt = Math.min(0.1, (now - lastTs) / 1000); lastTs = now;
+      if (playing) {
+        curTime += dt;
+        if (curTime >= DURATION) curTime = 0;
+        scrub.value = curTime;
+      }
+      timeLabel.textContent = `${fmt(curTime)} / 2:19`;
+      renderAt(curTime);
+      audio.update(curTime, getShot(curTime).id, playing);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>

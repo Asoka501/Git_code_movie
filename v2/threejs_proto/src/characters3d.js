@@ -88,34 +88,117 @@ function addAnimeEyes(parent, { y = 1.72, z = 0.30, sep = 0.13, scale = 1.0, iri
   return grp;
 }
 
+// Soft radial-gradient grounded contact shadow texture (shared across characters)
+let _contactShadowTex = null;
+function getContactShadowTexture() {
+  if (_contactShadowTex) return _contactShadowTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0.0, 'rgba(6, 2, 16, 0.72)');
+  g.addColorStop(0.55, 'rgba(6, 2, 16, 0.34)');
+  g.addColorStop(1.0, 'rgba(6, 2, 16, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _contactShadowTex = new THREE.CanvasTexture(cv);
+  return _contactShadowTex;
+}
+
+function addContactShadow(group, radius = 0.78) {
+  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
+  geo.rotateX(-Math.PI * 0.5);
+  const mat = new THREE.MeshBasicMaterial({
+    map: getContactShadowTexture(),
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.95,
+  });
+  const shadow = new THREE.Mesh(geo, mat);
+  shadow.position.y = 0.025;
+  group.add(shadow);
+  group.userData.contactShadow = shadow;
+}
+
+// Single continuous subdivided cloth mesh (replaces disconnected floating boxes!)
 function buildFlowingCape(colorHex, segments = 6, segLen = 0.30, width = 0.38, trimColor = null) {
   const root = new THREE.Group();
-  const parts = [];
-  for (let i = 0; i < segments; i++) {
-    const w = width * (1 - i * 0.075);
-    const seg = new THREE.Group();
-    const m = toonMesh(new THREE.BoxGeometry(segLen, 0.065, w), colorHex, 1.038);
-    seg.add(m);
-    if (trimColor && i === segments - 1) {
-      const trim = toonMesh(new THREE.BoxGeometry(0.09, 0.072, w * 1.04), trimColor, 1.02);
-      trim.position.x = -segLen * 0.42;
-      seg.add(trim);
-    }
-    seg.position.set(-segLen * (i + 0.5), 0, 0);
-    root.add(seg);
-    parts.push(seg);
+  const totalLen = Math.max(1.2, segments * segLen);
+  const segX = 16;
+  const segZ = 6;
+  const geo = new THREE.PlaneGeometry(totalLen, width, segX, segZ);
+  // Orient horizontally extending toward -X from shoulder anchor x = 0.08 (slight overlap into torso!)
+  geo.rotateX(-Math.PI * 0.5);
+  geo.translate(-totalLen * 0.5 + 0.08, 0, 0);
+
+  // Store rest positions & apply graceful outward/downward drape taper
+  const pos = geo.attributes.position;
+  const rest = new Float32Array(pos.array.length);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const u = Math.max(0, Math.min(1, (0.08 - x) / totalLen)); // 0 at shoulder, 1 at tail tip
+    const z = pos.getZ(i) * (0.78 + u * 0.42); // gently flare out
+    const y = -u * u * (totalLen * 0.42); // natural gravity drape
+    pos.setY(i, y);
+    pos.setZ(i, z);
+    rest[i * 3] = x;
+    rest[i * 3 + 1] = y;
+    rest[i * 3 + 2] = z;
   }
-  root.userData.parts = parts;
+  geo.computeVertexNormals();
+
+  // Optional crisp painted cloth trim gradient via CanvasTexture
+  let map = null;
+  if (trimColor !== null) {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#' + new THREE.Color(colorHex).getHexString();
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#' + new THREE.Color(trimColor).getHexString();
+    ctx.fillRect(0, 0, 26, 64); // painted tail border trim!
+    ctx.fillRect(0, 0, 256, 5);
+    ctx.fillRect(0, 59, 256, 5);
+    map = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+  }
+
+  const mat = new THREE.MeshToonMaterial({
+    color: map ? 0xffffff : colorHex,
+    map,
+    gradientMap: GRAD,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData.baseColor = new THREE.Color(map ? 0xffffff : colorHex);
+  mesh.userData.baseEmissiveInt = 0;
+  mesh.userData.restPos = rest;
+  mesh.userData.totalLen = totalLen;
+  root.add(mesh);
+  root.userData.clothMesh = mesh;
   return root;
 }
 
 export function animateCape(cape, t, stone = 0) {
-  if (!cape || !cape.userData.parts) return;
-  const amp = 0.18 * (1 - stone * 0.94);
-  cape.userData.parts.forEach((p, i) => {
-    p.position.y = Math.sin(t * 8.5 - i * 0.72) * amp * (i + 0.55);
-    p.rotation.z = Math.cos(t * 8.5 - i * 0.72) * amp * 0.85;
-  });
+  if (!cape || !cape.userData.clothMesh) return;
+  const mesh = cape.userData.clothMesh;
+  const pos = mesh.geometry.attributes.position;
+  const rest = mesh.userData.restPos;
+  const totalLen = mesh.userData.totalLen;
+  const amp = 0.24 * (1 - stone * 0.94);
+
+  for (let i = 0; i < pos.count; i++) {
+    const rx = rest[i * 3];
+    const ry = rest[i * 3 + 1];
+    const rz = rest[i * 3 + 2];
+    const u = Math.max(0, Math.min(1, (0.08 - rx) / totalLen)); // pinned at shoulder (u=0)
+    const wave = Math.sin(t * 7.8 - u * 5.2 + rz * 2.4) * amp * (u * 1.15);
+    const flutter = Math.cos(t * 11.4 - u * 7.6) * amp * 0.26 * u * u;
+    pos.setY(i, ry + wave + flutter);
+    pos.setZ(i, rz + Math.sin(t * 4.5 - u * 3.0) * 0.06 * u * (1 - stone * 0.9));
+  }
+  pos.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
 }
 
 // ============================================================================
@@ -230,6 +313,7 @@ export function createHino() {
   fist.add(core, aura, flameRing);
   g.add(fist);
   g.userData.weapon = fist;
+  addContactShadow(g, 0.72);
   return g;
 }
 
@@ -324,6 +408,7 @@ export function createPofu() {
   wand.position.set(0.56, 0.94, 0.14);
   g.add(wand);
   g.userData.weapon = star;
+  addContactShadow(g, 0.58);
   return g;
 }
 
@@ -404,6 +489,7 @@ export function createLuna() {
   staffGrp.add(crescent, orb);
   g.add(staffGrp);
   g.userData.weapon = crescent;
+  addContactShadow(g, 0.74);
   return g;
 }
 
@@ -493,6 +579,7 @@ export function createGald() {
   sword.add(blade, tip, guard, hilt, pommel);
   g.add(sword);
   g.userData.weapon = sword;
+  addContactShadow(g, 0.88);
   return g;
 }
 
@@ -561,6 +648,7 @@ export function createRaika() {
   tail.position.set(-0.22, 0.72, -0.08);
   g.add(tail);
   g.userData.cape = tail;
+  addContactShadow(g, 0.65);
   return g;
 }
 
@@ -618,6 +706,7 @@ export function createGarm() {
   cape.position.set(-0.55, 2.25, -0.45);
   g.add(cape);
   g.userData.cape = cape;
+  addContactShadow(g, 1.18);
   return g;
 }
 
@@ -676,6 +765,7 @@ export function createNull() {
   }
   g.add(wings);
   g.userData.wings = wings;
+  addContactShadow(g, 1.25);
   return g;
 }
 

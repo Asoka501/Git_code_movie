@@ -147,8 +147,23 @@ for (let i = 0; i < P_COUNT; i++) {
 }
 const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+function makeBokehTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.28, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+const bokehTex = makeBokehTexture();
 const pMat = new THREE.PointsMaterial({
-  color: 0xffd89c, size: 0.14, transparent: true, opacity: 0.85,
+  color: 0xffd89c, size: 0.34, map: bokehTex, alphaTest: 0.01,
+  transparent: true, opacity: 0.90,
   blending: THREE.AdditiveBlending, depthWrite: false,
 });
 const particles = new THREE.Points(pGeo, pMat);

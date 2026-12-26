@@ -18,6 +18,7 @@ import {
 } from './environments3d.js';
 import { createVoidSeed, createShockwaveRing, createEnergyBeam } from './vfx3d.js';
 import { fovPunch, dutchAngle, applyHitStop, impactShake } from './easing.js';
+import { MovieAudioEngine } from './audio_engine.js';
 
 const W = 1280;
 const H = 720;
@@ -25,6 +26,7 @@ const H = 720;
 const master = await fetch('../dialogue_master.json').then((r) => r.json());
 const FPS = master.fps;
 const IMPACTS = master.impacts_s;
+const audioEngine = new MovieAudioEngine(master);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x090414);
@@ -376,7 +378,9 @@ window.__setPlaying = (flag) => {
   playing = Boolean(flag);
   lastTs = performance.now();
 };
-window.__getState = () => ({ curTime, duration: master.duration_s, playing, scene: getSceneMeta(curTime) });
+window.__toggleAudio = () => audioEngine.toggle();
+window.__setVolume = (v) => audioEngine.setVolume(v);
+window.__getState = () => ({ curTime, duration: master.duration_s, playing, audioEnabled: audioEngine.enabled, scene: getSceneMeta(curTime) });
 
 function animate(now) {
   const dt = Math.min(0.1, (now - lastTs) / 1000);
@@ -385,6 +389,7 @@ function animate(now) {
     curTime = (curTime + dt) % master.duration_s;
   }
   renderAtFrame(Math.floor(curTime * FPS));
+  audioEngine.update(curTime, getSceneMeta(curTime), playing);
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);

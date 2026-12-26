@@ -1,94 +1,93 @@
 /**
- * High-Detail 3D Articulated Toon-Shaded Character Builders (Git_code_movie v3)
- * Features:
- * - 3-step cool-shadow Toon Ramp (MeshToonMaterial) + Inverted-Hull cel outlines
- * - Layered anime eyes, brows, accessories, boots, gauntlets, armor trims, hair tiers
- * - Translucent fairy wings, halos, floating crowns, runic weapons & glowing aura cores
- * - Cloth-physics-style swaying scarves/capes & real-time stone petrification (`setCharacterStone`)
- * - 100% compatible exports & userData keys with scene.js
+ * Subspace Emissary (スマブラX 亜空の使者) Tribute — Sculpted PBR 3D Character Builders (v6)
+ * ZERO boxy BoxGeometry torsos, ZERO sharp traffic-cone dresses, ZERO flat cel outlines!
+ * Built with:
+ * - Smooth revolved LatheGeometry anatomy, hourglass armor, curved satin gowns, boots & helmets
+ * - Swept organic TubeGeometry hair strands, demon horns & plumes
+ * - Beveled ExtrudeGeometry double-edged greatsword blade & crests
+ * - Rich PBR MeshPhysicalMaterial / MeshStandardMaterial (brushed steel, satin cloth, clearcoat gems)
+ * - Continuous vertex-animated cloth ribbons (PlaneGeometry) & grounded radial contact shadows
  */
 import * as THREE from 'three';
-import { createToonGradientMap, createToonMaterial, attachInvertedHullOutline } from './toon_materials.js';
 
-const GRAD = createToonGradientMap(3);
-
-function toonMesh(geo, colorHex, outlineThickness = 1.055, emissiveHex = 0x000000, emissiveIntensity = 0.0) {
-  const mat = createToonMaterial(colorHex, GRAD, emissiveHex, emissiveIntensity);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.userData.baseColor = new THREE.Color(colorHex);
-  mesh.userData.baseEmissive = new THREE.Color(emissiveHex);
-  mesh.userData.baseEmissiveInt = emissiveIntensity;
-  if (outlineThickness > 1.0) {
-    attachInvertedHullOutline(mesh, outlineThickness, 0x140d24);
+function pbr(colorHex, { metalness = 0.08, roughness = 0.45, emissive = 0x000000, emissiveIntensity = 0, clearcoat = 0.0, clearcoatRoughness = 0.2, side = THREE.FrontSide } = {}) {
+  if (clearcoat > 0) {
+    return new THREE.MeshPhysicalMaterial({
+      color: colorHex, metalness, roughness, emissive, emissiveIntensity,
+      clearcoat, clearcoatRoughness, side,
+    });
   }
-  return mesh;
+  return new THREE.MeshStandardMaterial({
+    color: colorHex, metalness, roughness, emissive, emissiveIntensity, side,
+  });
+}
+
+function makeMesh(geo, mat) {
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.baseColor = mat.color ? mat.color.clone() : new THREE.Color(0xffffff);
+  m.userData.baseEmissiveInt = mat.emissiveIntensity || 0;
+  return m;
 }
 
 function glowMesh(geo, colorHex, opacity = 1.0, additive = false) {
-  const mat = new THREE.MeshBasicMaterial({
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
     color: colorHex,
     transparent: opacity < 1.0 || additive,
     opacity,
     side: additive ? THREE.DoubleSide : THREE.FrontSide,
     depthWrite: !additive && opacity >= 0.99,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-  });
-  return new THREE.Mesh(geo, mat);
+  }));
 }
 
-/** Recursively blend every MeshToonMaterial inside a character group toward grey stone. */
+/** Build a smooth LatheGeometry from an array of [radius, y] control points. */
+function latheFrom(points, segs = 28) {
+  const vecs = points.map(([r, y]) => new THREE.Vector2(Math.max(0.002, r), y));
+  const geo = new THREE.LatheGeometry(vecs, segs);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Build a curved tapered tube strand (for hair spikes, horns, plumes). */
+function curvedStrand(pts, radius = 0.08, mat) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const geo = new THREE.TubeGeometry(curve, 14, radius, 8, false);
+  // Taper tip smoothly toward end
+  const pos = geo.attributes.position;
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14;
+    const center = curve.getPointAt(t);
+    const scale = 1.0 - t * 0.86;
+    for (let j = 0; j <= 8; j++) {
+      const idx = i * 9 + j;
+      if (idx < pos.count) {
+        pos.setXYZ(
+          idx,
+          center.x + (pos.getX(idx) - center.x) * scale,
+          center.y + (pos.getY(idx) - center.y) * scale,
+          center.z + (pos.getZ(idx) - center.z) * scale,
+        );
+      }
+    }
+  }
+  geo.computeVertexNormals();
+  return makeMesh(geo, mat);
+}
+
+/** Recursively blend every material inside a character group toward stone statue grey. */
 export function setCharacterStone(group, amount) {
   const s = Math.max(0, Math.min(1, amount));
   const stoneCol = new THREE.Color(0x88869a);
   group.traverse((obj) => {
-    if (obj.isMesh && obj.material && obj.material.isMeshToonMaterial && obj.userData.baseColor) {
+    if (obj.isMesh && obj.material && obj.userData.baseColor && (obj.material.isMeshStandardMaterial || obj.material.isMeshPhysicalMaterial)) {
       obj.material.color.copy(obj.userData.baseColor).lerp(stoneCol, s);
       obj.material.emissiveIntensity = (obj.userData.baseEmissiveInt || 0) * (1 - s);
+      obj.material.roughness = THREE.MathUtils.lerp(0.35, 0.92, s);
     }
   });
 }
 
-function addAnimeEyes(parent, { y = 1.72, z = 0.30, sep = 0.13, scale = 1.0, irisColor = 0xff6b22, browTilt = 0.0, browColor = 0x2b1620 } = {}) {
-  const grp = new THREE.Group();
-  for (const side of [-1, 1]) {
-    const x = side * sep;
-    // Sclera
-    const sclera = glowMesh(new THREE.SphereGeometry(0.068 * scale, 10, 8), 0xfff8f5);
-    sclera.scale.set(1.0, 1.18, 0.45);
-    sclera.position.set(x, y, z);
-    grp.add(sclera);
-    // Colored Iris
-    const iris = glowMesh(new THREE.SphereGeometry(0.048 * scale, 10, 8), irisColor);
-    iris.scale.set(0.95, 1.18, 0.50);
-    iris.position.set(x, y - 0.005 * scale, z + 0.022 * scale);
-    grp.add(iris);
-    // Pupil
-    const pupil = glowMesh(new THREE.SphereGeometry(0.026 * scale, 8, 8), 0x160b22);
-    pupil.scale.set(0.9, 1.1, 0.5);
-    pupil.position.set(x, y - 0.004 * scale, z + 0.036 * scale);
-    grp.add(pupil);
-    // Dual specular highlights
-    const gl1 = glowMesh(new THREE.SphereGeometry(0.016 * scale, 6, 6), 0xffffff);
-    gl1.position.set(x + side * 0.015 * scale, y + 0.022 * scale, z + 0.046 * scale);
-    const gl2 = glowMesh(new THREE.SphereGeometry(0.009 * scale, 6, 6), 0xffffff);
-    gl2.position.set(x - side * 0.014 * scale, y - 0.020 * scale, z + 0.046 * scale);
-    grp.add(gl1, gl2);
-    // Upper eyelash arc
-    const lash = glowMesh(new THREE.BoxGeometry(0.13 * scale, 0.022 * scale, 0.03 * scale), 0x1a0e24);
-    lash.position.set(x, y + 0.068 * scale, z + 0.028 * scale);
-    lash.rotation.z = side * -browTilt * 0.45;
-    grp.add(lash);
-    // Eyebrow
-    const brow = glowMesh(new THREE.BoxGeometry(0.125 * scale, 0.022 * scale, 0.025 * scale), browColor);
-    brow.position.set(x, y + 0.115 * scale, z + 0.025 * scale);
-    brow.rotation.z = side * browTilt;
-    grp.add(brow);
-  }
-  parent.add(grp);
-  return grp;
-}
-
-// Soft radial-gradient grounded contact shadow texture (shared across characters)
+// Soft radial-gradient grounded contact shadow texture
 let _contactShadowTex = null;
 function getContactShadowTexture() {
   if (_contactShadowTex) return _contactShadowTex;
@@ -96,49 +95,41 @@ function getContactShadowTexture() {
   cv.width = 128; cv.height = 128;
   const ctx = cv.getContext('2d');
   const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-  g.addColorStop(0.0, 'rgba(6, 2, 16, 0.72)');
-  g.addColorStop(0.55, 'rgba(6, 2, 16, 0.34)');
-  g.addColorStop(1.0, 'rgba(6, 2, 16, 0.0)');
+  g.addColorStop(0.0, 'rgba(5, 2, 14, 0.78)');
+  g.addColorStop(0.55, 'rgba(5, 2, 14, 0.36)');
+  g.addColorStop(1.0, 'rgba(5, 2, 14, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   _contactShadowTex = new THREE.CanvasTexture(cv);
   return _contactShadowTex;
 }
 
-function addContactShadow(group, radius = 0.78) {
+function addContactShadow(group, radius = 0.85) {
   const geo = new THREE.PlaneGeometry(radius * 2, radius * 2);
   geo.rotateX(-Math.PI * 0.5);
-  const mat = new THREE.MeshBasicMaterial({
-    map: getContactShadowTexture(),
-    transparent: true,
-    depthWrite: false,
-    opacity: 0.95,
-  });
-  const shadow = new THREE.Mesh(geo, mat);
+  const shadow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map: getContactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.95,
+  }));
   shadow.position.y = 0.025;
   group.add(shadow);
   group.userData.contactShadow = shadow;
 }
 
-// Single continuous subdivided cloth mesh (replaces disconnected floating boxes!)
-function buildFlowingCape(colorHex, segments = 6, segLen = 0.30, width = 0.38, trimColor = null) {
+// Continuous subdivided vertex-animated cloth ribbon (zero disconnected floating boxes!)
+function buildFlowingCape(colorHex, segments = 6, segLen = 0.30, width = 0.44, trimColor = null) {
   const root = new THREE.Group();
-  const totalLen = Math.max(1.2, segments * segLen);
-  const segX = 16;
-  const segZ = 6;
-  const geo = new THREE.PlaneGeometry(totalLen, width, segX, segZ);
-  // Orient horizontally extending toward -X from shoulder anchor x = 0.08 (slight overlap into torso!)
+  const totalLen = Math.max(1.25, segments * segLen);
+  const geo = new THREE.PlaneGeometry(totalLen, width, 18, 6);
   geo.rotateX(-Math.PI * 0.5);
-  geo.translate(-totalLen * 0.5 + 0.08, 0, 0);
+  geo.translate(-totalLen * 0.5 + 0.12, 0, 0);
 
-  // Store rest positions & apply graceful outward/downward drape taper
   const pos = geo.attributes.position;
   const rest = new Float32Array(pos.array.length);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    const u = Math.max(0, Math.min(1, (0.08 - x) / totalLen)); // 0 at shoulder, 1 at tail tip
-    const z = pos.getZ(i) * (0.78 + u * 0.42); // gently flare out
-    const y = -u * u * (totalLen * 0.42); // natural gravity drape
+    const u = Math.max(0, Math.min(1, (0.12 - x) / totalLen));
+    const z = pos.getZ(i) * (0.76 + u * 0.48);
+    const y = -u * u * (totalLen * 0.46);
     pos.setY(i, y);
     pos.setZ(i, z);
     rest[i * 3] = x;
@@ -147,7 +138,6 @@ function buildFlowingCape(colorHex, segments = 6, segLen = 0.30, width = 0.38, t
   }
   geo.computeVertexNormals();
 
-  // Optional crisp painted cloth trim gradient via CanvasTexture
   let map = null;
   if (trimColor !== null) {
     const cv = document.createElement('canvas');
@@ -156,22 +146,16 @@ function buildFlowingCape(colorHex, segments = 6, segLen = 0.30, width = 0.38, t
     ctx.fillStyle = '#' + new THREE.Color(colorHex).getHexString();
     ctx.fillRect(0, 0, 256, 64);
     ctx.fillStyle = '#' + new THREE.Color(trimColor).getHexString();
-    ctx.fillRect(0, 0, 26, 64); // painted tail border trim!
+    ctx.fillRect(0, 0, 28, 64);
     ctx.fillRect(0, 0, 256, 5);
     ctx.fillRect(0, 59, 256, 5);
     map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
   }
 
-  const mat = new THREE.MeshToonMaterial({
-    color: map ? 0xffffff : colorHex,
-    map,
-    gradientMap: GRAD,
-    side: THREE.DoubleSide,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.userData.baseColor = new THREE.Color(map ? 0xffffff : colorHex);
-  mesh.userData.baseEmissiveInt = 0;
+  const mat = pbr(map ? 0xffffff : colorHex, { metalness: 0.12, roughness: 0.62, side: THREE.DoubleSide });
+  if (map) mat.map = map;
+  const mesh = makeMesh(geo, mat);
   mesh.userData.restPos = rest;
   mesh.userData.totalLen = totalLen;
   root.add(mesh);
@@ -185,579 +169,487 @@ export function animateCape(cape, t, stone = 0) {
   const pos = mesh.geometry.attributes.position;
   const rest = mesh.userData.restPos;
   const totalLen = mesh.userData.totalLen;
-  const amp = 0.24 * (1 - stone * 0.94);
-
+  const amp = 0.22 * (1 - stone * 0.94);
   for (let i = 0; i < pos.count; i++) {
-    const rx = rest[i * 3];
-    const ry = rest[i * 3 + 1];
-    const rz = rest[i * 3 + 2];
-    const u = Math.max(0, Math.min(1, (0.08 - rx) / totalLen)); // pinned at shoulder (u=0)
-    const wave = Math.sin(t * 7.8 - u * 5.2 + rz * 2.4) * amp * (u * 1.15);
-    const flutter = Math.cos(t * 11.4 - u * 7.6) * amp * 0.26 * u * u;
+    const rx = rest[i * 3], ry = rest[i * 3 + 1], rz = rest[i * 3 + 2];
+    const u = Math.max(0, Math.min(1, (0.12 - rx) / totalLen));
+    const wave = Math.sin(t * 7.6 - u * 5.0 + rz * 2.2) * amp * (u * 1.15);
+    const flutter = Math.cos(t * 11.2 - u * 7.2) * amp * 0.22 * u * u;
     pos.setY(i, ry + wave + flutter);
-    pos.setZ(i, rz + Math.sin(t * 4.5 - u * 3.0) * 0.06 * u * (1 - stone * 0.9));
+    pos.setZ(i, rz + Math.sin(t * 4.4 - u * 3.0) * 0.05 * u * (1 - stone * 0.9));
   }
   pos.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
 }
 
+function addGlossyEyes(parent, { y = 1.72, z = 0.28, sep = 0.11, scale = 1.0, irisColor = 0xff6b22, browTilt = 0.0 } = {}) {
+  const grp = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const x = side * sep;
+    const sclera = makeMesh(new THREE.SphereGeometry(0.062 * scale, 12, 10), pbr(0xfefaff, { roughness: 0.15, clearcoat: 1.0 }));
+    sclera.scale.set(1.0, 1.18, 0.45);
+    sclera.position.set(x, y, z);
+    const iris = makeMesh(new THREE.SphereGeometry(0.044 * scale, 12, 10), pbr(irisColor, { roughness: 0.1, clearcoat: 1.0, emissive: irisColor, emissiveIntensity: 0.28 }));
+    iris.scale.set(0.95, 1.18, 0.50);
+    iris.position.set(x, y - 0.004 * scale, z + 0.020 * scale);
+    const pupil = glowMesh(new THREE.SphereGeometry(0.022 * scale, 8, 8), 0x100818);
+    pupil.position.set(x, y - 0.004 * scale, z + 0.035 * scale);
+    const gl = glowMesh(new THREE.SphereGeometry(0.014 * scale, 6, 6), 0xffffff);
+    gl.position.set(x + side * 0.014 * scale, y + 0.020 * scale, z + 0.044 * scale);
+    const brow = makeMesh(new THREE.CapsuleGeometry(0.012 * scale, 0.09 * scale, 4, 6), pbr(0x28141c, { roughness: 0.6 }));
+    brow.position.set(x, y + 0.095 * scale, z + 0.024 * scale);
+    brow.rotation.z = Math.PI * 0.5 + side * browTilt;
+    grp.add(sclera, iris, pupil, gl, brow);
+  }
+  parent.add(grp);
+}
+
 // ============================================================================
-// 1. ヒノ (HINO) — 熱血炎の武闘家
+// 1. ヒノ (HINO) — Sculpted Athletic Martial Artist
 // ============================================================================
 export function createHino() {
   const g = new THREE.Group();
+  const navy = pbr(0x1f2f60, { roughness: 0.55, metalness: 0.08 });
+  const armor = pbr(0x2a1622, { roughness: 0.34, metalness: 0.65 });
+  const flame = pbr(0xff5e14, { roughness: 0.32, emissive: 0xff3b00, emissiveIntensity: 0.28 });
+  const gold = pbr(0xffc940, { roughness: 0.24, metalness: 0.85 });
+  const skin = pbr(0xf5c8a8, { roughness: 0.52 });
 
-  // Legs + Armored Boots
-  for (const sx of [-0.18, 0.18]) {
-    const thigh = toonMesh(new THREE.CapsuleGeometry(0.14, 0.34, 6, 10), 0x1d294d);
-    thigh.position.set(sx, 0.48, 0);
-    const boot = toonMesh(new THREE.CylinderGeometry(0.14, 0.16, 0.34, 10), 0x261420);
-    boot.position.set(sx, 0.19, 0.02);
-    const cuff = toonMesh(new THREE.CylinderGeometry(0.155, 0.155, 0.07, 10), 0xff8c2a, 1.03);
-    cuff.position.set(sx, 0.34, 0.02);
-    const foot = toonMesh(new THREE.BoxGeometry(0.24, 0.14, 0.38), 0x301726);
-    foot.position.set(sx, 0.07, 0.08);
-    g.add(thigh, boot, cuff, foot);
+  // Sculpted boots & athletic legs (LatheGeometry)
+  const legGeo = latheFrom([[0.11, 0], [0.135, 0.14], [0.115, 0.36], [0.145, 0.68], [0.11, 0.78]], 18);
+  for (const sx of [-0.17, 0.17]) {
+    const leg = makeMesh(legGeo, navy);
+    leg.position.set(sx, 0.04, 0);
+    const boot = makeMesh(latheFrom([[0.13, 0], [0.145, 0.18], [0.128, 0.34]], 18), armor);
+    boot.position.set(sx, 0.02, 0.02);
+    const cuff = makeMesh(new THREE.TorusGeometry(0.13, 0.028, 8, 20), gold);
+    cuff.rotation.x = Math.PI * 0.5;
+    cuff.position.set(sx, 0.36, 0.02);
+    g.add(leg, boot, cuff);
   }
 
-  // Gi lower skirt flaps
-  const skirt = toonMesh(new THREE.CylinderGeometry(0.31, 0.44, 0.34, 10), 0x243462);
-  skirt.position.y = 0.68;
-  const skirtTrim = toonMesh(new THREE.TorusGeometry(0.42, 0.032, 6, 18), 0xff5722, 1.02);
-  skirtTrim.rotation.x = Math.PI * 0.5;
-  skirtTrim.position.y = 0.52;
-  g.add(skirt, skirtTrim);
+  // Sculpted flared hakama skirt + athletic hourglass torso
+  const skirt = makeMesh(latheFrom([[0.42, 0.48], [0.39, 0.64], [0.27, 0.82]], 24), navy);
+  const torso = makeMesh(latheFrom([[0.26, 0.82], [0.31, 1.05], [0.36, 1.32], [0.24, 1.48], [0.12, 1.54]], 24), navy);
+  const trim = makeMesh(new THREE.TorusGeometry(0.41, 0.028, 8, 32), flame);
+  trim.rotation.x = Math.PI * 0.5;
+  trim.position.y = 0.50;
+  const belt = makeMesh(new THREE.TorusGeometry(0.285, 0.055, 10, 28), gold);
+  belt.rotation.x = Math.PI * 0.5;
+  belt.position.y = 0.84;
+  g.add(skirt, torso, trim, belt);
 
-  // Torso Gi + Crimson Lapels
-  const torso = toonMesh(new THREE.CylinderGeometry(0.35, 0.28, 0.78, 12), 0x243462);
-  torso.position.y = 1.12;
-  const chestPlate = toonMesh(new THREE.BoxGeometry(0.38, 0.50, 0.42), 0x182246, 1.03);
-  chestPlate.position.set(0, 1.18, 0.06);
-  const lapelL = toonMesh(new THREE.BoxGeometry(0.10, 0.52, 0.14), 0xff6b1e, 1.02);
-  lapelL.position.set(-0.15, 1.16, 0.25);
-  lapelL.rotation.z = 0.22;
-  const lapelR = lapelL.clone();
-  lapelR.position.x = 0.15;
-  lapelR.rotation.z = -0.22;
-  g.add(torso, chestPlate, lapelL, lapelR);
+  // Curved shoulder guards & sculpted arms
+  for (const sx of [-1, 1]) {
+    const pad = makeMesh(new THREE.SphereGeometry(0.18, 16, 12), flame);
+    pad.scale.set(1.15, 0.78, 1.05);
+    pad.position.set(sx * 0.38, 1.38, 0);
+    const arm = makeMesh(new THREE.CapsuleGeometry(0.10, 0.44, 8, 12), skin);
+    arm.position.set(sx * 0.48, 1.14, 0.06);
+    arm.rotation.z = sx < 0 ? 0.36 : -0.95;
+    g.add(pad, arm);
+  }
 
-  // Gold Belt + Buckle + Sash
-  const belt = toonMesh(new THREE.CylinderGeometry(0.31, 0.31, 0.13, 12), 0xffb82e);
-  belt.position.y = 0.80;
-  const buckle = toonMesh(new THREE.BoxGeometry(0.20, 0.16, 0.08), 0xffea75, 1.03, 0xff9500, 0.3);
-  buckle.position.set(0, 0.80, 0.30);
-  g.add(belt, buckle);
-
-  // Arms + Shoulder pads + Wristbands
-  const lArm = toonMesh(new THREE.CapsuleGeometry(0.11, 0.44, 6, 8), 0xf4c6a4);
-  lArm.position.set(-0.48, 1.16, 0.05);
-  lArm.rotation.z = 0.32;
-  const lPad = toonMesh(new THREE.SphereGeometry(0.17, 10, 8), 0xff5a1e, 1.04);
-  lPad.position.set(-0.38, 1.40, 0);
-  const lBand = toonMesh(new THREE.CylinderGeometry(0.125, 0.125, 0.14, 10), 0xffb82e, 1.03);
-  lBand.position.set(-0.56, 0.96, 0.10);
-  lBand.rotation.z = 0.32;
-
-  const rArm = toonMesh(new THREE.CapsuleGeometry(0.11, 0.48, 6, 8), 0xf4c6a4);
-  rArm.position.set(0.48, 1.22, 0.10);
-  rArm.rotation.z = -0.92;
-  const rPad = toonMesh(new THREE.SphereGeometry(0.17, 10, 8), 0xff5a1e, 1.04);
-  rPad.position.set(0.38, 1.40, 0);
-  g.add(lArm, lPad, lBand, rArm, rPad);
-
-  // Head + Fierce Face + Headband (Hachimaki)
-  const head = toonMesh(new THREE.SphereGeometry(0.33, 20, 16), 0xf9d1b2);
+  // Smooth sculpted head + curved headband + organic swept flame hair (TubeGeometry!)
+  const head = makeMesh(new THREE.SphereGeometry(0.30, 28, 22), skin);
+  head.scale.set(0.95, 1.05, 0.98);
   head.position.y = 1.78;
   g.add(head);
-  addAnimeEyes(g, { y: 1.76, z: 0.28, sep: 0.12, scale: 1.02, irisColor: 0xff5500, browTilt: 0.24, browColor: 0x801a00 });
+  addGlossyEyes(g, { y: 1.77, z: 0.27, sep: 0.11, scale: 1.02, irisColor: 0xff5500, browTilt: 0.22 });
 
-  const hachimaki = toonMesh(new THREE.TorusGeometry(0.33, 0.048, 8, 24), 0xff3b1f, 1.03);
-  hachimaki.rotation.x = Math.PI * 0.5;
-  hachimaki.position.y = 1.94;
-  const emblem = glowMesh(new THREE.BoxGeometry(0.18, 0.10, 0.05), 0xffe066);
-  emblem.position.set(0, 1.94, 0.34);
-  g.add(hachimaki, emblem);
+  const band = makeMesh(new THREE.TorusGeometry(0.295, 0.036, 10, 32), flame);
+  band.rotation.x = Math.PI * 0.5;
+  band.position.y = 1.94;
+  g.add(band);
 
-  // 2-tier dynamic spiky flame hair
-  const hairGrp = new THREE.Group();
-  hairGrp.position.y = 1.96;
-  const spikeAngles = [-1.25, -0.85, -0.45, 0, 0.45, 0.85, 1.25];
-  spikeAngles.forEach((a, idx) => {
-    const h = 0.58 + (idx % 2) * 0.18;
-    const sp = toonMesh(new THREE.ConeGeometry(0.15, h, 6), 0xff5d14, 1.04, 0xff3d00, 0.26);
-    sp.position.set(Math.sin(a) * 0.28, Math.cos(a) * 0.16 + 0.08, (idx % 2 - 0.5) * 0.14);
-    sp.rotation.z = -a * 1.15;
-    sp.rotation.x = -0.18;
-    hairGrp.add(sp);
+  // Swept curved flame hair strands (NO straight ice-cream cones!)
+  [
+    [[0, 2.02, 0.02], [0, 2.38, -0.06], [0, 2.66, -0.26]],
+    [[-0.16, 1.98, 0.0], [-0.30, 2.32, -0.08], [-0.46, 2.52, -0.28]],
+    [[0.16, 1.98, 0.0], [0.30, 2.32, -0.08], [0.46, 2.52, -0.28]],
+    [[-0.24, 1.90, -0.08], [-0.44, 2.12, -0.22], [-0.54, 2.24, -0.44]],
+    [[0.24, 1.90, -0.08], [0.44, 2.12, -0.22], [0.54, 2.24, -0.44]],
+  ].forEach((pts) => g.add(curvedStrand(pts, 0.12, flame)));
 
-    const tip = glowMesh(new THREE.ConeGeometry(0.08, h * 0.48, 5), 0xffc83d, 0.9);
-    tip.position.set(Math.sin(a) * 0.36, Math.cos(a) * 0.26 + 0.24, (idx % 2 - 0.5) * 0.16);
-    tip.rotation.z = -a * 1.15;
-    hairGrp.add(tip);
-  });
-  g.add(hairGrp);
-
-  // Billowing flame scarf
-  const scarf = buildFlowingCape(0xff6b1e, 6, 0.30, 0.28, 0xffd044);
-  scarf.position.set(-0.20, 1.50, -0.10);
+  const scarf = buildFlowingCape(0xff5e14, 6, 0.30, 0.34, 0xffd044);
+  scarf.position.set(-0.18, 1.48, -0.14);
   g.add(scarf);
   g.userData.cape = scarf;
 
-  // Blazing Flame Aura Fist (layered core + outer glow + fire ring)
+  // Blazing multi-layer flame fist
   const fist = new THREE.Group();
   fist.position.set(0.76, 1.24, 0.22);
-  const core = glowMesh(new THREE.SphereGeometry(0.22, 14, 12), 0xfff08a);
-  const aura = glowMesh(new THREE.SphereGeometry(0.36, 14, 12), 0xff5500, 0.42, true);
-  const flameRing = glowMesh(new THREE.TorusGeometry(0.38, 0.045, 8, 24), 0xffaa22, 0.85, true);
-  flameRing.rotation.y = Math.PI * 0.35;
-  fist.add(core, aura, flameRing);
+  fist.add(
+    glowMesh(new THREE.SphereGeometry(0.20, 16, 14), 0xfff3a8),
+    glowMesh(new THREE.SphereGeometry(0.34, 16, 14), 0xff5500, 0.44, true),
+    glowMesh(new THREE.TorusGeometry(0.38, 0.038, 8, 28), 0xffb32b, 0.85, true),
+  );
   g.add(fist);
   g.userData.weapon = fist;
-  addContactShadow(g, 0.72);
+  addContactShadow(g, 0.78);
   return g;
 }
 
 // ============================================================================
-// 2. ポフ (POFU) — 星屑の妖精
+// 2. ポフ (POFU) — Glossy Plush Star Fairy (Kirby homage)
 // ============================================================================
 export function createPofu() {
   const g = new THREE.Group();
+  const plush = pbr(0xc298ff, { roughness: 0.38, clearcoat: 0.45, emissive: 0x4b1d85, emissiveIntensity: 0.18 });
+  const earMat = pbr(0xa876f5, { roughness: 0.42 });
+  const gold = pbr(0xffe066, { metalness: 0.88, roughness: 0.20, emissive: 0xffa800, emissiveIntensity: 0.25 });
 
-  // Stubby floating feet
+  // Soft glossy feet
   for (const sx of [-0.20, 0.20]) {
-    const foot = toonMesh(new THREE.SphereGeometry(0.14, 12, 10), 0x9962eb);
-    foot.scale.set(1.0, 0.72, 1.3);
-    foot.position.set(sx, 0.48, 0.08);
-    g.add(foot);
+    const f = makeMesh(new THREE.SphereGeometry(0.15, 16, 14), earMat);
+    f.scale.set(1.0, 0.68, 1.35);
+    f.position.set(sx, 0.48, 0.08);
+    g.add(f);
   }
-
-  // Fluffy plush body + cream belly patch
-  const body = toonMesh(new THREE.SphereGeometry(0.56, 24, 18), 0xbe90ff, 1.052, 0x512582, 0.24);
+  const body = makeMesh(new THREE.SphereGeometry(0.56, 32, 24), plush);
   body.position.y = 1.02;
-  const belly = toonMesh(new THREE.SphereGeometry(0.38, 18, 14), 0xf6ebff, 1.0);
-  belly.scale.set(0.92, 0.88, 0.45);
+  const belly = makeMesh(new THREE.SphereGeometry(0.39, 24, 18), pbr(0xf8f0ff, { roughness: 0.45 }));
+  belly.scale.set(0.92, 0.88, 0.44);
   belly.position.set(0, 0.90, 0.38);
   g.add(body, belly);
 
-  // Cute ears with pink inner triangles & golden ear-ring
+  // Curved floppy fairy ears (LatheGeometry)
+  const earGeo = latheFrom([[0.04, 0], [0.16, 0.12], [0.14, 0.32], [0.06, 0.52], [0.01, 0.58]], 18);
   for (const sx of [-1, 1]) {
-    const ear = toonMesh(new THREE.ConeGeometry(0.18, 0.58, 8), 0xab78f5);
-    ear.position.set(sx * 0.35, 1.62, -0.02);
-    ear.rotation.z = sx * -0.28;
-    const inner = toonMesh(new THREE.ConeGeometry(0.095, 0.38, 6), 0xffa8e2, 1.0);
-    inner.position.set(sx * 0.35, 1.60, 0.08);
-    inner.rotation.z = sx * -0.28;
-    g.add(ear, inner);
+    const e = makeMesh(earGeo, earMat);
+    e.position.set(sx * 0.34, 1.36, -0.02);
+    e.rotation.z = sx * -0.34;
+    g.add(e);
   }
-  const eRing = toonMesh(new THREE.TorusGeometry(0.085, 0.022, 8, 16), 0xffd74a, 1.02);
-  eRing.position.set(-0.48, 1.56, 0.02);
-  g.add(eRing);
 
-  // Mini floating golden crown
+  // Glossy floating golden crown
   const crown = new THREE.Group();
-  crown.position.set(0, 1.68, 0.06);
-  const cBand = toonMesh(new THREE.CylinderGeometry(0.18, 0.14, 0.10, 6), 0xffdf59, 1.03, 0xffaa00, 0.35);
-  crown.add(cBand);
+  crown.position.set(0, 1.66, 0.05);
+  crown.add(makeMesh(new THREE.TorusGeometry(0.15, 0.036, 10, 24), gold));
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const spike = toonMesh(new THREE.ConeGeometry(0.045, 0.14, 4), 0xffe875, 1.02, 0xffb300, 0.4);
-    spike.position.set(Math.cos(a) * 0.14, 0.10, Math.sin(a) * 0.14);
-    crown.add(spike);
+    const sp = makeMesh(new THREE.OctahedronGeometry(0.055, 0), gold);
+    sp.scale.set(0.7, 1.8, 0.7);
+    sp.position.set(Math.cos(a) * 0.14, 0.09, Math.sin(a) * 0.14);
+    crown.add(sp);
   }
   g.add(crown);
 
-  // Sparkling violet anime eyes + rosy cheeks
-  addAnimeEyes(g, { y: 1.12, z: 0.47, sep: 0.18, scale: 1.25, irisColor: 0x7c3aed, browTilt: -0.06, browColor: 0x4c1d95 });
-  for (const sx of [-0.30, 0.30]) {
-    const blush = glowMesh(new THREE.SphereGeometry(0.065, 8, 8), 0xff80b5, 0.72);
-    blush.scale.set(1.25, 0.65, 0.35);
-    blush.position.set(sx, 1.00, 0.45);
-    g.add(blush);
-  }
+  addGlossyEyes(g, { y: 1.12, z: 0.48, sep: 0.18, scale: 1.25, irisColor: 0x7c3aed, browTilt: -0.05 });
 
-  // Translucent luminous fairy wings
+  // Translucent iridescent fairy wings
   const wings = new THREE.Group();
   wings.position.set(0, 1.10, -0.44);
   for (const sx of [-1, 1]) {
-    const upper = glowMesh(new THREE.SphereGeometry(0.36, 12, 10), 0x7ce8ff, 0.48, true);
-    upper.scale.set(1.25, 0.72, 0.12);
-    upper.position.set(sx * 0.46, 0.24, -0.05);
-    upper.rotation.z = sx * 0.42;
-    const lower = glowMesh(new THREE.SphereGeometry(0.24, 10, 8), 0xffa8ef, 0.42, true);
-    lower.scale.set(1.05, 0.62, 0.12);
-    lower.position.set(sx * 0.34, -0.14, -0.08);
-    lower.rotation.z = sx * -0.28;
-    wings.add(upper, lower);
+    const u = glowMesh(new THREE.SphereGeometry(0.38, 16, 12), 0x80ecff, 0.46, true);
+    u.scale.set(1.3, 0.72, 0.10);
+    u.position.set(sx * 0.48, 0.24, -0.05);
+    u.rotation.z = sx * 0.42;
+    const l = glowMesh(new THREE.SphereGeometry(0.25, 14, 10), 0xffaef2, 0.40, true);
+    l.scale.set(1.08, 0.62, 0.10);
+    l.position.set(sx * 0.35, -0.14, -0.08);
+    l.rotation.z = sx * -0.28;
+    wings.add(u, l);
   }
   g.add(wings);
   g.userData.wings = wings;
 
-  // Star Wand with glowing halo ring
   const wand = new THREE.Group();
-  const shaft = toonMesh(new THREE.CylinderGeometry(0.038, 0.032, 1.0, 10), 0xfff0d4, 1.02);
+  wand.position.set(0.56, 0.94, 0.14);
+  const shaft = makeMesh(new THREE.CylinderGeometry(0.032, 0.026, 1.0, 12), gold);
   shaft.position.y = 0.36;
   shaft.rotation.z = -0.5;
-  wand.add(shaft);
   const star = new THREE.Group();
   star.position.set(0.28, 0.78, 0);
-  const coreStar = glowMesh(new THREE.OctahedronGeometry(0.23, 0), 0xfff275);
-  const starRing = glowMesh(new THREE.TorusGeometry(0.30, 0.032, 8, 22), 0x80f0ff, 0.85, true);
-  starRing.rotation.x = 0.5;
-  star.add(coreStar, starRing);
-  wand.add(star);
-  wand.position.set(0.56, 0.94, 0.14);
+  star.add(
+    glowMesh(new THREE.OctahedronGeometry(0.22, 0), 0xfff580),
+    glowMesh(new THREE.TorusGeometry(0.31, 0.028, 8, 26), 0x80f0ff, 0.85, true),
+  );
+  wand.add(shaft, star);
   g.add(wand);
   g.userData.weapon = star;
-  addContactShadow(g, 0.58);
+  addContactShadow(g, 0.62);
   return g;
 }
 
 // ============================================================================
-// 3. ルナ (LUNA) — 月光の巫女
+// 3. ルナ (LUNA) — Graceful Satin Gown Priestess (Peach / Zelda homage)
 // ============================================================================
 export function createLuna() {
   const g = new THREE.Group();
+  const royalBlue = pbr(0x283e98, { roughness: 0.42, metalness: 0.18 });
+  const silverSilk = pbr(0xe4ecff, { roughness: 0.38, metalness: 0.25 });
+  const gold = pbr(0xf6d575, { metalness: 0.88, roughness: 0.22 });
+  const skin = pbr(0xfbe0d2, { roughness: 0.50 });
 
-  // Layered Priestess Gown + Gold Hemline Trim
-  const innerRobe = toonMesh(new THREE.ConeGeometry(0.58, 1.54, 16), 0x1e2c72);
-  innerRobe.position.y = 0.78;
-  const outerRobe = toonMesh(new THREE.CylinderGeometry(0.26, 0.54, 1.08, 14), 0x3b4fa8);
-  outerRobe.position.y = 0.88;
-  const hemTrim = toonMesh(new THREE.TorusGeometry(0.55, 0.035, 8, 28), 0xf6d575, 1.02);
-  hemTrim.rotation.x = Math.PI * 0.5;
-  hemTrim.position.y = 0.05;
-  const sash = toonMesh(new THREE.BoxGeometry(0.22, 0.96, 0.12), 0x99d0ff, 1.02);
-  sash.position.set(0, 0.74, 0.34);
-  g.add(innerRobe, outerRobe, hemTrim, sash);
+  // Graceful bell-curved satin gown (NOT a sharp traffic cone!)
+  const gown = makeMesh(latheFrom([
+    [0.62, 0.02], [0.56, 0.24], [0.44, 0.56], [0.28, 0.92], [0.22, 1.08], [0.29, 1.32], [0.24, 1.48], [0.10, 1.54],
+  ], 32), royalBlue);
+  const hem = makeMesh(new THREE.TorusGeometry(0.61, 0.032, 10, 36), gold);
+  hem.rotation.x = Math.PI * 0.5;
+  hem.position.y = 0.04;
+  const bodice = makeMesh(latheFrom([[0.22, 1.06], [0.30, 1.28], [0.38, 1.44], [0.20, 1.52]], 24), silverSilk);
+  const brooch = makeMesh(new THREE.OctahedronGeometry(0.085, 0), pbr(0x70e8ff, { clearcoat: 1.0, roughness: 0.08, emissive: 0x22aaff, emissiveIntensity: 0.45 }));
+  brooch.position.set(0, 1.38, 0.31);
+  g.add(gown, hem, bodice, brooch);
 
-  // Silver shoulder mantle + Diamond brooch
-  const mantle = toonMesh(new THREE.CylinderGeometry(0.22, 0.48, 0.36, 14), 0xe6eeff);
-  mantle.position.y = 1.38;
-  const brooch = glowMesh(new THREE.OctahedronGeometry(0.085, 0), 0x70e0ff);
-  brooch.position.set(0, 1.38, 0.32);
-  g.add(mantle, brooch);
-
-  // Bell sleeves
+  // Flowing curved sleeves
   for (const sx of [-1, 1]) {
-    const sleeve = toonMesh(new THREE.ConeGeometry(0.18, 0.58, 10), 0xdbe8ff);
-    sleeve.position.set(sx * 0.42, 1.16, 0.08);
-    sleeve.rotation.z = sx * -0.45;
-    g.add(sleeve);
+    const sl = makeMesh(latheFrom([[0.16, 0], [0.12, 0.28], [0.09, 0.48]], 16), silverSilk);
+    sl.position.set(sx * 0.40, 1.08, 0.06);
+    sl.rotation.z = sx * -0.45;
+    g.add(sl);
   }
 
-  // Head + Silver hair + Serene sapphire eyes
-  const head = toonMesh(new THREE.SphereGeometry(0.32, 20, 16), 0xfbe0d2);
+  // Head + curved silver hair locks + delicate crescent tiara (NO traffic-cone hat!)
+  const head = makeMesh(new THREE.SphereGeometry(0.285, 28, 22), skin);
+  head.scale.set(0.94, 1.04, 0.96);
   head.position.y = 1.72;
   g.add(head);
-  addAnimeEyes(g, { y: 1.70, z: 0.27, sep: 0.115, scale: 0.98, irisColor: 0x2563eb, browTilt: -0.05, browColor: 0x5c75a8 });
+  addGlossyEyes(g, { y: 1.71, z: 0.255, sep: 0.105, scale: 0.98, irisColor: 0x2563eb, browTilt: -0.04 });
 
-  // Side silver hair locks + ornate hood
+  // Flowing curved silver hair sweeping gracefully down shoulders
   for (const sx of [-1, 1]) {
-    const lock = toonMesh(new THREE.ConeGeometry(0.10, 0.68, 6), 0xd6e2ff, 1.02);
-    lock.position.set(sx * 0.28, 1.56, 0.14);
-    lock.rotation.z = sx * 0.10;
-    g.add(lock);
+    g.add(curvedStrand([[sx * 0.18, 1.92, 0.04], [sx * 0.28, 1.66, 0.10], [sx * 0.34, 1.32, 0.02]], 0.09, silverSilk));
+    g.add(curvedStrand([[sx * 0.12, 1.98, -0.08], [sx * 0.24, 1.68, -0.22], [sx * 0.30, 1.24, -0.28]], 0.11, silverSilk));
   }
-  const hood = toonMesh(new THREE.ConeGeometry(0.40, 0.58, 12), 0xdce6ff);
-  hood.position.y = 2.04;
-  const crest = glowMesh(new THREE.TorusGeometry(0.12, 0.025, 8, 18, Math.PI * 1.4), 0xffeb80);
-  crest.position.set(0, 2.02, 0.28);
-  crest.rotation.z = 0.6;
-  g.add(hood, crest);
-
-  // Floating celestial halo behind head
-  const halo = glowMesh(new THREE.TorusGeometry(0.56, 0.028, 8, 36), 0xa8d8ff, 0.78, true);
+  const tiara = makeMesh(new THREE.TorusGeometry(0.22, 0.026, 8, 24, Math.PI * 1.15), gold);
+  tiara.position.set(0, 1.96, 0.10);
+  tiara.rotation.set(0.45, 0, Math.PI * -0.08);
+  const halo = glowMesh(new THREE.TorusGeometry(0.56, 0.024, 8, 40), 0xa8d8ff, 0.78, true);
   halo.position.set(0, 1.88, -0.24);
-  g.add(halo);
+  g.add(tiara, halo);
 
-  // Flowing silk veil cape
-  const veil = buildFlowingCape(0x94c2ff, 6, 0.30, 0.34, 0xf6d575);
-  veil.position.set(-0.22, 1.56, -0.10);
+  const veil = buildFlowingCape(0x88bcff, 6, 0.30, 0.40, 0xf6d575);
+  veil.position.set(-0.20, 1.54, -0.14);
   g.add(veil);
   g.userData.cape = veil;
 
-  // Ornate Crescent Moon Staff + Suspended Starlight Orb
-  const staffGrp = new THREE.Group();
-  const staff = toonMesh(new THREE.CylinderGeometry(0.042, 0.036, 2.15, 10), 0xebd184, 1.02);
+  // Ornate crescent moon staff
+  const staff = makeMesh(new THREE.CylinderGeometry(0.036, 0.030, 2.15, 14), gold);
   staff.position.set(0.56, 1.08, 0.10);
-  staffGrp.add(staff);
-  const crescent = glowMesh(new THREE.TorusGeometry(0.28, 0.052, 10, 24, Math.PI * 1.45), 0xffe87d);
+  const crescent = glowMesh(new THREE.TorusGeometry(0.27, 0.046, 12, 28, Math.PI * 1.45), 0xffe87d);
   crescent.position.set(0.56, 2.26, 0.10);
   crescent.rotation.z = 0.52;
-  const orb = glowMesh(new THREE.SphereGeometry(0.12, 14, 12), 0x99f2ff, 0.95, true);
+  const orb = glowMesh(new THREE.SphereGeometry(0.11, 16, 14), 0x99f2ff, 0.95, true);
   orb.position.set(0.56, 2.26, 0.10);
-  staffGrp.add(crescent, orb);
-  g.add(staffGrp);
+  g.add(staff, crescent, orb);
   g.userData.weapon = crescent;
-  addContactShadow(g, 0.74);
+  addContactShadow(g, 0.78);
   return g;
 }
 
 // ============================================================================
-// 4. ガルド (GALD) — 断空の聖騎士
+// 4. ガルド (GALD) — Sculpted Brushed-Steel Knight (Ike / Meta Knight homage)
 // ============================================================================
 export function createGald() {
   const g = new THREE.Group();
+  const steel = pbr(0x8e9bb8, { metalness: 0.82, roughness: 0.28 });
+  const darkSteel = pbr(0x454f68, { metalness: 0.78, roughness: 0.34 });
+  const gold = pbr(0xf6c959, { metalness: 0.90, roughness: 0.20 });
+  const crimson = pbr(0xc92a3e, { roughness: 0.52, metalness: 0.15 });
 
-  // Heavy Armored Greaves + Knee Guards
-  for (const sx of [-0.24, 0.24]) {
-    const leg = toonMesh(new THREE.BoxGeometry(0.30, 0.62, 0.34), 0x5c667d);
-    leg.position.set(sx, 0.34, 0);
-    const knee = toonMesh(new THREE.OctahedronGeometry(0.14, 0), 0xb8c4dc, 1.03);
-    knee.position.set(sx, 0.58, 0.18);
-    const foot = toonMesh(new THREE.BoxGeometry(0.32, 0.16, 0.48), 0x454e63);
-    foot.position.set(sx, 0.08, 0.08);
-    g.add(leg, knee, foot);
+  // Sculpted armored greaves & sabatons (LatheGeometry — NO boxy legs!)
+  const legGeo = latheFrom([[0.16, 0], [0.19, 0.22], [0.15, 0.44], [0.19, 0.70], [0.16, 0.84]], 20);
+  for (const sx of [-0.22, 0.22]) {
+    const leg = makeMesh(legGeo, darkSteel);
+    leg.position.set(sx, 0.04, 0);
+    const knee = makeMesh(new THREE.SphereGeometry(0.125, 14, 10), steel);
+    knee.position.set(sx, 0.56, 0.14);
+    g.add(leg, knee);
   }
 
-  // Sculpted Breastplate + Crimson-Gold Chest Emblem + Tassets
-  const torso = toonMesh(new THREE.BoxGeometry(0.92, 1.04, 0.58), 0x76829c);
-  torso.position.y = 1.14;
-  const chestCore = toonMesh(new THREE.BoxGeometry(0.56, 0.58, 0.64), 0x9ba7c2, 1.03);
-  chestCore.position.y = 1.24;
-  const emblem = glowMesh(new THREE.OctahedronGeometry(0.14, 0), 0xe83b4a);
-  emblem.scale.set(0.85, 1.35, 0.45);
-  emblem.position.set(0, 1.26, 0.34);
-  const belt = toonMesh(new THREE.BoxGeometry(0.96, 0.16, 0.62), 0x2f3647, 1.03);
-  belt.position.y = 0.68;
-  g.add(torso, chestCore, emblem, belt);
+  // Sculpted hourglass curved breastplate (ZERO boxy rectangle!)
+  const torso = makeMesh(latheFrom([
+    [0.34, 0.68], [0.30, 0.90], [0.44, 1.24], [0.48, 1.44], [0.32, 1.56], [0.16, 1.62],
+  ], 28), steel);
+  const gorget = makeMesh(new THREE.TorusGeometry(0.28, 0.048, 10, 28), gold);
+  gorget.rotation.x = Math.PI * 0.5;
+  gorget.position.y = 1.56;
+  const waistRing = makeMesh(new THREE.TorusGeometry(0.32, 0.052, 10, 28), darkSteel);
+  waistRing.rotation.x = Math.PI * 0.5;
+  waistRing.position.y = 0.86;
+  const emblem = makeMesh(new THREE.OctahedronGeometry(0.13, 0), pbr(0xe83b4a, { clearcoat: 1.0, roughness: 0.1, emissive: 0xff2233, emissiveIntensity: 0.35 }));
+  emblem.scale.set(0.75, 1.35, 0.40);
+  emblem.position.set(0, 1.28, 0.42);
+  g.add(torso, gorget, waistRing, emblem);
 
-  // Layered Spiked Pauldrons
+  // Layered spherical-curved articulated pauldrons
   for (const sx of [-1, 1]) {
-    const p1 = toonMesh(new THREE.SphereGeometry(0.32, 14, 10), 0x8692ab);
-    p1.scale.set(1.15, 0.92, 1.05);
-    p1.position.set(sx * 0.60, 1.50, 0);
-    const pRim = toonMesh(new THREE.TorusGeometry(0.28, 0.04, 6, 16), 0xf6c959, 1.02);
-    pRim.position.set(sx * 0.60, 1.44, 0);
-    pRim.rotation.x = Math.PI * 0.5;
-    const spike = toonMesh(new THREE.ConeGeometry(0.08, 0.34, 5), 0xe2ecff, 1.03);
-    spike.position.set(sx * 0.78, 1.72, 0);
-    spike.rotation.z = sx * -0.58;
-    g.add(p1, pRim, spike);
+    const p1 = makeMesh(new THREE.SphereGeometry(0.30, 20, 14), steel);
+    p1.scale.set(1.18, 0.86, 1.05);
+    p1.position.set(sx * 0.56, 1.48, 0);
+    const trim = makeMesh(new THREE.TorusGeometry(0.28, 0.036, 8, 24), gold);
+    trim.rotation.x = Math.PI * 0.5;
+    trim.position.set(sx * 0.56, 1.42, 0);
+    const arm = makeMesh(new THREE.CapsuleGeometry(0.12, 0.42, 8, 12), darkSteel);
+    arm.position.set(sx * 0.64, 1.12, 0.08);
+    arm.rotation.z = sx < 0 ? 0.25 : -0.38;
+    g.add(p1, trim, arm);
   }
 
-  // Winged Greathelm + Glowing T-Visor + Crimson Plume
-  const head = toonMesh(new THREE.SphereGeometry(0.37, 18, 14), 0x9aa6c2);
-  head.position.y = 1.94;
-  const visor = glowMesh(new THREE.BoxGeometry(0.38, 0.095, 0.10), 0xffe45e);
-  visor.position.set(0.04, 1.95, 0.35);
-  const vStem = glowMesh(new THREE.BoxGeometry(0.08, 0.24, 0.09), 0xffe45e);
-  vStem.position.set(0.04, 1.86, 0.35);
-  const plume = toonMesh(new THREE.ConeGeometry(0.14, 0.56, 6), 0xdb333d, 1.03);
-  plume.position.set(-0.02, 2.38, -0.14);
-  plume.rotation.x = -0.65;
-  g.add(head, visor, vStem, plume);
-
-  for (const sx of [-0.30, 0.30]) {
-    const w = toonMesh(new THREE.ConeGeometry(0.13, 0.72, 5), 0xf6f6ff, 1.03);
-    w.position.set(sx, 2.28, -0.02);
-    w.rotation.z = sx < 0 ? 0.58 : -0.58;
-    g.add(w);
+  // Sculpted curved knight helm + glowing recessed visor + sweeping crimson plume
+  const helm = makeMesh(latheFrom([
+    [0.26, 1.62], [0.33, 1.84], [0.34, 2.02], [0.24, 2.22], [0.06, 2.30],
+  ], 24), steel);
+  const visorSlit = glowMesh(new THREE.BoxGeometry(0.30, 0.065, 0.08), 0xffe45e);
+  visorSlit.position.set(0, 1.94, 0.31);
+  g.add(helm, visorSlit);
+  g.add(curvedStrand([[0, 2.28, -0.02], [0, 2.58, -0.26], [0, 2.36, -0.68]], 0.12, crimson));
+  for (const sx of [-1, 1]) {
+    g.add(curvedStrand([[sx * 0.22, 2.10, -0.04], [sx * 0.44, 2.34, -0.14], [sx * 0.54, 2.66, -0.26]], 0.085, gold));
   }
 
-  // Royal crimson split cape
-  const cape = buildFlowingCape(0xdb333d, 6, 0.34, 0.56, 0xffd054);
-  cape.position.set(-0.32, 1.56, -0.18);
+  const cape = buildFlowingCape(0xc92a3e, 6, 0.36, 0.62, 0xf6c959);
+  cape.position.set(-0.26, 1.50, -0.24);
   g.add(cape);
   g.userData.cape = cape;
 
-  // Massive Runic Greatsword with full crossguard & pommel gem
+  // Sculpted beveled double-edged Greatsword (ExtrudeGeometry!)
   const sword = new THREE.Group();
   sword.position.set(0.84, 1.48, 0.22);
   sword.rotation.z = -0.24;
-  const blade = toonMesh(new THREE.BoxGeometry(0.20, 2.15, 0.06), 0xe6f0ff, 1.04, 0x6ea8ff, 0.26);
-  blade.position.y = 0.70;
-  const tip = toonMesh(new THREE.ConeGeometry(0.14, 0.42, 4), 0xf0f6ff, 1.03, 0x80c0ff, 0.35);
-  tip.rotation.y = Math.PI * 0.25;
-  tip.position.y = 1.96;
-  const guard = toonMesh(new THREE.BoxGeometry(0.68, 0.14, 0.18), 0xf6c959, 1.03);
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-0.11, -0.35);
+  bladeShape.lineTo(0.11, -0.35);
+  bladeShape.lineTo(0.085, 1.75);
+  bladeShape.lineTo(0, 2.25);
+  bladeShape.lineTo(-0.085, 1.75);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+  bladeGeo.center();
+  const blade = makeMesh(bladeGeo, pbr(0xdce8ff, { metalness: 0.92, roughness: 0.16, emissive: 0x3b82f6, emissiveIntensity: 0.22 }));
+  blade.position.y = 0.88;
+  const guard = makeMesh(new THREE.BoxGeometry(0.68, 0.12, 0.16), gold);
   guard.position.y = -0.36;
-  const hilt = toonMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.46, 8), 0x3b1f2b, 1.02);
-  hilt.position.y = -0.64;
-  const pommel = glowMesh(new THREE.OctahedronGeometry(0.10, 0), 0xff4757);
-  pommel.position.y = -0.90;
-  sword.add(blade, tip, guard, hilt, pommel);
+  const hilt = makeMesh(new THREE.CylinderGeometry(0.048, 0.044, 0.44, 12), crimson);
+  hilt.position.y = -0.62;
+  const pommel = makeMesh(new THREE.OctahedronGeometry(0.095, 0), gold);
+  pommel.position.y = -0.88;
+  sword.add(blade, guard, hilt, pommel);
   g.add(sword);
   g.userData.weapon = sword;
-  addContactShadow(g, 0.88);
+  addContactShadow(g, 0.92);
   return g;
 }
 
 // ============================================================================
-// 5. ライカ (RAIKA) — 迅雷のスピードスター
+// 5. ライカ (RAIKA) — Sleek High-Speed Thunder Fighter
 // ============================================================================
 export function createRaika() {
   const g = new THREE.Group();
+  const suit = pbr(0x1680c4, { metalness: 0.45, roughness: 0.34 });
+  const dark = pbr(0x102844, { metalness: 0.35, roughness: 0.45 });
+  const yellow = pbr(0xffe03c, { metalness: 0.65, roughness: 0.25, emissive: 0xffaa00, emissiveIntensity: 0.22 });
+  const skin = pbr(0xfadcb8, { roughness: 0.50 });
 
-  // Legs + Speed Boots with ankle fins
-  for (const sx of [-0.17, 0.17]) {
-    const leg = toonMesh(new THREE.CapsuleGeometry(0.12, 0.42, 6, 8), 0x163252);
-    leg.position.set(sx, 0.38, 0);
-    const boot = toonMesh(new THREE.CylinderGeometry(0.13, 0.15, 0.26, 8), 0x203e66);
-    boot.position.set(sx, 0.14, 0.02);
-    const fin = toonMesh(new THREE.ConeGeometry(0.07, 0.28, 4), 0xffe03c, 1.02, 0xffaa00, 0.25);
-    fin.position.set(sx * 1.45, 0.26, -0.10);
-    fin.rotation.x = -0.75;
-    g.add(leg, boot, fin);
+  const legGeo = latheFrom([[0.10, 0], [0.12, 0.20], [0.10, 0.42], [0.13, 0.72]], 16);
+  for (const sx of [-0.16, 0.16]) {
+    const leg = makeMesh(legGeo, dark);
+    leg.position.set(sx, 0.04, 0);
+    g.add(leg);
   }
-
-  // Sleek cyan-navy speedster torso + lightning bolt chest emblem
-  const torso = toonMesh(new THREE.CylinderGeometry(0.30, 0.24, 0.86, 12), 0x28b8f5);
-  torso.position.y = 1.02;
-  const jacket = toonMesh(new THREE.BoxGeometry(0.46, 0.44, 0.36), 0x123254, 1.03);
-  jacket.position.set(0, 1.20, 0.04);
-  const bolt = glowMesh(new THREE.BoxGeometry(0.10, 0.34, 0.06), 0xffe845);
-  bolt.position.set(0, 1.18, 0.24);
-  bolt.rotation.z = 0.28;
-  g.add(torso, jacket, bolt);
-
-  // Arms + Electric Gauntlets
+  const torso = makeMesh(latheFrom([[0.22, 0.74], [0.26, 1.02], [0.32, 1.32], [0.20, 1.48], [0.11, 1.54]], 22), suit);
+  g.add(torso);
   for (const sx of [-1, 1]) {
-    const arm = toonMesh(new THREE.CapsuleGeometry(0.095, 0.40, 5, 8), 0x20a8e6);
-    arm.position.set(sx * 0.42, 1.16, 0.06);
+    const arm = makeMesh(new THREE.CapsuleGeometry(0.088, 0.40, 6, 10), suit);
+    arm.position.set(sx * 0.40, 1.14, 0.06);
     arm.rotation.z = sx * -0.42;
-    const spark = glowMesh(new THREE.OctahedronGeometry(0.15, 0), 0x70f8ff, 0.88, true);
-    spark.position.set(sx * 0.56, 0.94, 0.14);
+    const spark = glowMesh(new THREE.OctahedronGeometry(0.14, 0), 0x70f8ff, 0.88, true);
+    spark.position.set(sx * 0.54, 0.92, 0.14);
     g.add(arm, spark);
   }
-
-  // Head + Electric-cyan eyes + Visor goggle
-  const head = toonMesh(new THREE.SphereGeometry(0.32, 20, 16), 0xfadcb8);
-  head.position.y = 1.70;
+  const head = makeMesh(new THREE.SphereGeometry(0.285, 24, 18), skin);
+  head.position.y = 1.72;
   g.add(head);
-  addAnimeEyes(g, { y: 1.68, z: 0.27, sep: 0.12, scale: 1.05, irisColor: 0x06b6d4, browTilt: 0.18, browColor: 0x0e7490 });
-
-  for (const sx of [-0.24, 0.24]) {
-    const ear = toonMesh(new THREE.ConeGeometry(0.13, 0.60, 6), 0xffdf3c, 1.04, 0xffaa00, 0.22);
-    ear.position.set(sx, 2.08, -0.02);
-    ear.rotation.z = sx < 0 ? 0.24 : -0.24;
-    const inner = toonMesh(new THREE.ConeGeometry(0.065, 0.38, 5), 0x1e2c44, 1.0);
-    inner.position.set(sx, 2.05, 0.06);
-    inner.rotation.z = sx < 0 ? 0.24 : -0.24;
-    g.add(ear, inner);
+  addGlossyEyes(g, { y: 1.70, z: 0.26, sep: 0.105, scale: 1.02, irisColor: 0x06b6d4, browTilt: 0.16 });
+  for (const sx of [-1, 1]) {
+    g.add(curvedStrand([[sx * 0.18, 1.94, 0], [sx * 0.30, 2.26, -0.06], [sx * 0.36, 2.50, -0.18]], 0.10, yellow));
   }
-
-  const goggle = glowMesh(new THREE.TorusGeometry(0.115, 0.032, 8, 16), 0x45ebff);
-  goggle.position.set(0.12, 1.88, 0.27);
-  const goggle2 = glowMesh(new THREE.TorusGeometry(0.115, 0.032, 8, 16), 0x45ebff);
-  goggle2.position.set(-0.12, 1.88, 0.27);
-  g.add(goggle, goggle2);
-
-  // Thunderbolt scarf/tail
-  const tail = buildFlowingCape(0xffe03c, 5, 0.28, 0.16, 0x45ebff);
-  tail.position.set(-0.22, 0.72, -0.08);
+  const tail = buildFlowingCape(0xffe03c, 5, 0.28, 0.22, 0x45ebff);
+  tail.position.set(-0.20, 0.78, -0.10);
   g.add(tail);
   g.userData.cape = tail;
-  addContactShadow(g, 0.65);
+  addContactShadow(g, 0.68);
   return g;
 }
 
 // ============================================================================
-// 6. ガルム (GARM) — 虚空の重装将軍
+// 6. ガルム (GARM) — Heavy Obsidian Void General
 // ============================================================================
 export function createGarm() {
   const g = new THREE.Group();
+  const obsidian = pbr(0x3a1454, { metalness: 0.72, roughness: 0.32, emissive: 0x240836, emissiveIntensity: 0.32 });
+  const violetGlow = pbr(0xdc8fff, { metalness: 0.4, roughness: 0.2, emissive: 0xa838ff, emissiveIntensity: 0.45 });
 
-  // Massive Armored Legs
-  for (const sx of [-0.46, 0.46]) {
-    const leg = toonMesh(new THREE.BoxGeometry(0.54, 0.90, 0.60), 0x35124c, 1.04);
-    leg.position.set(sx, 0.48, 0);
-    const foot = toonMesh(new THREE.BoxGeometry(0.58, 0.24, 0.76), 0x220a33, 1.04);
-    foot.position.set(sx, 0.12, 0.12);
-    g.add(leg, foot);
+  for (const sx of [-0.42, 0.42]) {
+    const leg = makeMesh(latheFrom([[0.28, 0], [0.34, 0.38], [0.28, 0.72], [0.32, 0.98]], 20), obsidian);
+    leg.position.set(sx, 0.04, 0);
+    g.add(leg);
   }
-
-  // Towering Plate Torso + Glowing Void Rune Core
-  const torso = toonMesh(new THREE.BoxGeometry(1.66, 1.62, 1.08), 0x451a60, 1.04, 0x240836, 0.35);
-  torso.position.y = 1.66;
-  const chestCore = glowMesh(new THREE.OctahedronGeometry(0.32, 0), 0xd85cff, 0.92, true);
-  chestCore.position.set(0, 1.72, 0.56);
-  const coreRing = glowMesh(new THREE.TorusGeometry(0.42, 0.045, 8, 22), 0xff45d6, 0.80, true);
-  coreRing.position.set(0, 1.72, 0.56);
-  g.add(torso, chestCore, coreRing);
-
-  // Massive Jagged Pauldrons + Spikes
+  const torso = makeMesh(latheFrom([[0.58, 0.96], [0.54, 1.32], [0.84, 1.88], [0.92, 2.18], [0.56, 2.38]], 24), obsidian);
+  const core = glowMesh(new THREE.OctahedronGeometry(0.32, 0), 0xe060ff, 0.92, true);
+  core.position.set(0, 1.76, 0.68);
+  g.add(torso, core);
   for (const sx of [-1, 1]) {
-    const s = toonMesh(new THREE.SphereGeometry(0.52, 14, 12), 0x5c2280, 1.04);
-    s.position.set(sx * 1.04, 2.18, 0);
-    const sp = toonMesh(new THREE.ConeGeometry(0.16, 0.68, 5), 0xdc8fff, 1.03, 0xa838ff, 0.35);
-    sp.position.set(sx * 1.32, 2.60, 0);
-    sp.rotation.z = sx * -0.52;
-    const arm = toonMesh(new THREE.BoxGeometry(0.46, 1.05, 0.48), 0x3b1454, 1.03);
-    arm.position.set(sx * 1.12, 1.44, 0.14);
-    g.add(s, sp, arm);
+    const p = makeMesh(new THREE.SphereGeometry(0.50, 20, 14), obsidian);
+    p.position.set(sx * 0.98, 2.22, 0);
+    g.add(p, curvedStrand([[sx * 0.32, 2.98, 0], [sx * 0.68, 3.38, -0.10], [sx * 0.88, 3.74, -0.28]], 0.16, violetGlow));
   }
-
-  // Horned Demon-Knight Head + Burning Visor
-  const head = toonMesh(new THREE.SphereGeometry(0.54, 18, 14), 0x321048);
+  const head = makeMesh(new THREE.SphereGeometry(0.50, 22, 18), obsidian);
   head.position.y = 2.82;
-  for (const sx of [-0.38, 0.38]) {
-    const horn = toonMesh(new THREE.ConeGeometry(0.19, 1.05, 6), 0xdc8fff, 1.03, 0xa838ff, 0.42);
-    horn.position.set(sx, 3.44, 0);
-    horn.rotation.z = sx < 0 ? 0.36 : -0.36;
-    g.add(horn);
-  }
-  const eye = glowMesh(new THREE.BoxGeometry(0.50, 0.12, 0.10), 0xffe8ff);
-  eye.position.set(0, 2.84, 0.52);
+  const eye = glowMesh(new THREE.BoxGeometry(0.46, 0.10, 0.08), 0xffe8ff);
+  eye.position.set(0, 2.84, 0.48);
   g.add(head, eye);
-
-  // Heavy tattered cape
-  const cape = buildFlowingCape(0x280d3d, 5, 0.40, 0.92, 0xaa44ff);
-  cape.position.set(-0.55, 2.25, -0.45);
+  const cape = buildFlowingCape(0x280d3d, 5, 0.42, 0.96, 0xaa44ff);
+  cape.position.set(-0.48, 2.28, -0.52);
   g.add(cape);
   g.userData.cape = cape;
-  addContactShadow(g, 1.18);
+  addContactShadow(g, 1.25);
   return g;
 }
 
 // ============================================================================
-// 7. ヌル (NULL) — 虚空の使者（ラスボス）
+// 7. ヌル (NULL) — Subspace Emissary Tabuu Homage!
 // ============================================================================
 export function createNull() {
   const g = new THREE.Group();
+  const voidRobe = pbr(0x1b072b, { metalness: 0.62, roughness: 0.28, emissive: 0x4a1278, emissiveIntensity: 0.35 });
+  const maskMat = pbr(0xf6e6ff, { clearcoat: 1.0, roughness: 0.12, metalness: 0.15, emissive: 0xd8a8ff, emissiveIntensity: 0.45 });
 
-  // Multi-tiered Imperial Void Robe + Glowing Hem Trim
-  const robe = toonMesh(new THREE.ConeGeometry(1.18, 3.05, 10), 0x1a0729, 1.04, 0x4f127a, 0.38);
-  robe.position.y = 1.65;
-  const innerMantle = toonMesh(new THREE.ConeGeometry(0.86, 1.65, 8), 0x2d0d47, 1.03, 0x7b1fa2, 0.45);
-  innerMantle.position.y = 2.35;
-  const hemRing = glowMesh(new THREE.TorusGeometry(1.16, 0.055, 8, 32), 0xe86cff, 0.85, true);
-  hemRing.rotation.x = Math.PI * 0.5;
-  hemRing.position.y = 0.22;
-  g.add(robe, innerMantle, hemRing);
-
-  // Exposed pulsing Void Singularity Core inside chest
-  const core = glowMesh(new THREE.SphereGeometry(0.28, 16, 14), 0x0b0214);
-  core.position.set(0, 2.42, 0.52);
-  const coreHalo = glowMesh(new THREE.TorusGeometry(0.38, 0.045, 8, 28), 0xff85ff, 0.95, true);
-  coreHalo.position.set(0, 2.42, 0.52);
-  g.add(core, coreHalo);
-
-  // Alabaster Porcelain Mask + Glowing Eye Slits + Floating Crown Halo
-  const mask = toonMesh(new THREE.SphereGeometry(0.50, 20, 16), 0xf6e2ff, 1.04, 0xe8a8ff, 0.55);
-  mask.scale.set(0.82, 1.22, 0.85);
+  // Ethereal sculpted imperial shroud (LatheGeometry)
+  const robe = makeMesh(latheFrom([
+    [1.12, 0.05], [0.84, 0.72], [0.58, 1.56], [0.68, 2.25], [0.82, 2.65], [0.36, 2.94],
+  ], 28), voidRobe);
+  const core = glowMesh(new THREE.SphereGeometry(0.28, 18, 14), 0x090212);
+  core.position.set(0, 2.42, 0.56);
+  const coreHalo = glowMesh(new THREE.TorusGeometry(0.40, 0.042, 8, 32), 0xff85ff, 0.95, true);
+  coreHalo.position.set(0, 2.42, 0.56);
+  const mask = makeMesh(new THREE.SphereGeometry(0.46, 26, 22), maskMat);
+  mask.scale.set(0.80, 1.22, 0.85);
   mask.position.y = 3.38;
-  g.add(mask);
-  for (const sx of [-0.15, 0.15]) {
-    const slit = glowMesh(new THREE.BoxGeometry(0.065, 0.24, 0.08), 0x62e8ff);
-    slit.position.set(sx, 3.42, 0.40);
+  g.add(robe, core, coreHalo, mask);
+  for (const sx of [-0.14, 0.14]) {
+    const slit = glowMesh(new THREE.BoxGeometry(0.06, 0.24, 0.08), 0x62e8ff);
+    slit.position.set(sx, 3.42, 0.38);
     slit.rotation.z = sx * -0.4;
     g.add(slit);
   }
-  const halo1 = glowMesh(new THREE.TorusGeometry(0.95, 0.036, 8, 42), 0xffe0ff, 0.85, true);
+  const halo1 = glowMesh(new THREE.TorusGeometry(0.95, 0.032, 8, 44), 0xffe0ff, 0.86, true);
   halo1.position.set(0, 3.42, -0.22);
-  const halo2 = glowMesh(new THREE.TorusGeometry(1.26, 0.025, 8, 48), 0x62e8ff, 0.65, true);
+  const halo2 = glowMesh(new THREE.TorusGeometry(1.28, 0.022, 8, 52), 0x62e8ff, 0.66, true);
   halo2.position.set(0, 3.42, -0.28);
   g.add(halo1, halo2);
 
-  // 12-Blade Layered Luminous Angel-Void Wings
+  // Sweeping Tabuu-inspired 12-blade razor-light wings
   const wings = new THREE.Group();
   wings.position.y = 2.45;
   for (const side of [-1, 1]) {
     for (let k = 0; k < 6; k++) {
       const ang = -0.55 + k * 0.24;
-      const len = 3.1 - k * 0.24;
-      const blade = glowMesh(new THREE.ConeGeometry(0.13, len, 4), k % 2 === 0 ? 0xffe6ff : 0x7ef0ff, 0.92, true);
+      const len = 3.2 - k * 0.24;
+      const blade = glowMesh(new THREE.ConeGeometry(0.11, len, 4), k % 2 === 0 ? 0xffe6ff : 0x7ef0ff, 0.90, true);
       blade.position.set(side * (1.28 + Math.cos(ang) * 0.78), Math.sin(ang) * 1.05, -0.40);
       blade.rotation.z = side * (-Math.PI * 0.5 + ang);
       wings.add(blade);
@@ -765,7 +657,7 @@ export function createNull() {
   }
   g.add(wings);
   g.userData.wings = wings;
-  addContactShadow(g, 1.25);
+  addContactShadow(g, 1.32);
   return g;
 }
 
@@ -774,7 +666,7 @@ export function createNull() {
 // ============================================================================
 export function createVoidling() {
   const g = new THREE.Group();
-  const body = toonMesh(new THREE.IcosahedronGeometry(0.38, 1), 0x3b1154, 1.05, 0x7b1fa2, 0.45);
+  const body = makeMesh(new THREE.IcosahedronGeometry(0.38, 1), pbr(0x3b1154, { metalness: 0.6, roughness: 0.3, emissive: 0x7b1fa2, emissiveIntensity: 0.45 }));
   g.add(body);
   const eye = glowMesh(new THREE.SphereGeometry(0.13, 10, 10), 0xffffff);
   eye.position.set(0, 0, 0.32);
@@ -783,12 +675,11 @@ export function createVoidling() {
   g.add(eye, pupil);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
-    const sp = toonMesh(new THREE.ConeGeometry(0.08, 0.36, 4), 0xd85cff, 1.03, 0xa828ff, 0.5);
+    const sp = makeMesh(new THREE.ConeGeometry(0.08, 0.36, 4), pbr(0xd85cff, { emissive: 0xa828ff, emissiveIntensity: 0.5 }));
     sp.position.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0);
     sp.rotation.z = a - Math.PI * 0.5;
     g.add(sp);
   }
-  const ring = glowMesh(new THREE.TorusGeometry(0.54, 0.025, 6, 20), 0xe664ff, 0.55, true);
-  g.add(ring);
+  g.add(glowMesh(new THREE.TorusGeometry(0.54, 0.024, 6, 22), 0xe664ff, 0.55, true));
   return g;
 }

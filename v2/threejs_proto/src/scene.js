@@ -380,6 +380,114 @@ function drawHUD(t, s, activeLine) {
   }
 }
 
+// Expressive per-character acting, combat motions, breathing, weapon arcs & impact recoil
+const SPEAKER_MAP = {
+  'ヒノ': 'hino', 'ポフ': 'pofu', 'ルナ': 'luna', 'ガルド': 'gald',
+  'ライカ': 'raika', 'ガルム': 'garm', 'ヌル': 'null',
+};
+
+function animateActor(actor, role, t, { baseX = 0, baseY = 0, baseZ = 0, faceY = Math.PI * 0.35, combat = false, speaking = false, stone = 0, recoil = 0 } = {}) {
+  if (!actor) return;
+  const active = 1 - stone * 0.96;
+  let dx = 0, dy = 0, dz = 0;
+  let rx = 0, ry = faceY, rz = 0;
+  let sx = 1, sy = 1, sz = 1;
+
+  if (role === 'hino') {
+    const bounce = Math.abs(Math.sin(t * (combat ? 9.5 : 4.2)));
+    dy += bounce * (combat ? 0.24 : 0.08) * active;
+    dx += (combat ? Math.sin(t * 5.2) * 0.42 : Math.sin(t * 1.9) * 0.06) * active;
+    rz = (combat ? -0.18 + Math.sin(t * 6.5) * 0.14 : Math.sin(t * 2.4) * 0.04) * active;
+    rx = (combat ? 0.16 : 0.04) * active;
+    sy = 1 + (bounce - 0.5) * 0.07 * active;
+    sx = 1 / Math.sqrt(sy);
+    if (actor.userData.weapon) {
+      const punch = Math.sin(t * (combat ? 12.0 : 4.5));
+      actor.userData.weapon.position.x = 0.72 + Math.max(0, punch) * (combat ? 0.58 : 0.12) * active;
+      actor.userData.weapon.position.y = 1.24 + (combat ? Math.cos(t * 12.0) * 0.22 : 0.05) * active;
+      actor.userData.weapon.rotation.z = t * 5.0 * active;
+    }
+  } else if (role === 'pofu') {
+    dx += Math.sin(t * 2.8) * (combat ? 0.35 : 0.18) * active;
+    dy += (0.28 + Math.sin(t * 5.4) * 0.22) * active;
+    dz += Math.cos(t * 2.8) * 0.14 * active;
+    rz = Math.sin(t * 3.8) * 0.12 * active;
+    if (actor.userData.wings) {
+      const flap = Math.sin(t * 18.0) * 0.42 * active;
+      actor.userData.wings.rotation.y = flap;
+    }
+    if (actor.userData.weapon) {
+      actor.userData.weapon.rotation.z = Math.sin(t * 6.0) * 0.45 * active;
+      actor.userData.weapon.rotation.y = t * 3.5 * active;
+    }
+  } else if (role === 'luna') {
+    dy += Math.sin(t * 2.6) * 0.05 * active;
+    rz = Math.sin(t * 1.8) * 0.035 * active;
+    sy = 1 + Math.sin(t * 2.6) * 0.025 * active;
+    if (actor.userData.weapon) {
+      actor.userData.weapon.rotation.z = (0.48 + Math.sin(t * (combat ? 5.5 : 2.2)) * 0.26) * active;
+    }
+  } else if (role === 'gald') {
+    const stride = Math.abs(Math.sin(t * (combat ? 6.5 : 2.4)));
+    dy += stride * (combat ? 0.12 : 0.03) * active;
+    dx += (combat ? Math.sin(t * 3.8) * 0.32 : 0) * active;
+    rz = (combat ? -0.10 + Math.sin(t * 4.5) * 0.10 : Math.sin(t * 1.4) * 0.02) * active;
+    if (actor.userData.weapon) {
+      // Wide overhead / diagonal greatsword cleave!
+      const swing = Math.sin(t * (combat ? 6.2 : 1.6));
+      actor.userData.weapon.rotation.z = (combat ? -0.45 + swing * 0.95 : -0.22 + swing * 0.08) * active;
+      actor.userData.weapon.rotation.x = (combat ? Math.cos(t * 6.2) * 0.35 : 0) * active;
+    }
+  } else if (role === 'raika') {
+    const dash = Math.sin(t * (combat ? 13.5 : 5.2));
+    dx += dash * (combat ? 0.65 : 0.14) * active;
+    dy += Math.abs(Math.cos(t * (combat ? 13.5 : 5.2))) * (combat ? 0.22 : 0.07) * active;
+    rz = -dash * (combat ? 0.22 : 0.06) * active;
+    rx = (combat ? 0.14 : 0.04) * active;
+  } else if (role === 'garm') {
+    dy += Math.sin(t * 2.1) * 0.07 * active;
+    rz = Math.sin(t * 1.6) * 0.045 * active;
+    ry = faceY + Math.sin(t * 1.2) * 0.08 * active;
+  } else if (role === 'null') {
+    dy += (0.35 + Math.sin(t * 2.4) * 0.26) * active;
+    rz = Math.sin(t * 1.5) * 0.05 * active;
+    if (actor.userData.wings) {
+      actor.userData.wings.rotation.y = Math.sin(t * 2.2) * 0.22;
+      actor.userData.wings.scale.setScalar(1.0 + Math.sin(t * 3.0) * 0.05);
+    }
+  }
+
+  // Active speaker acting boost (lean forward + cadence bounce)
+  if (speaking && stone < 0.5) {
+    dy += Math.abs(Math.sin(t * 11.0)) * 0.11;
+    rx += 0.09;
+    sx *= 1.03; sy *= 1.03; sz *= 1.03;
+  }
+
+  // Impact recoil snapback
+  if (recoil > 0.01) {
+    dx -= Math.sign(Math.cos(ry)) * recoil * 0.35;
+    rz += recoil * 0.28;
+    sy *= 1 - recoil * 0.12;
+    sx *= 1 + recoil * 0.12;
+  }
+
+  actor.position.set(baseX + dx, baseY + dy, baseZ + dz);
+  actor.rotation.set(rx, ry, rz);
+  actor.scale.set(sx, sy, sz);
+}
+
+function getImpactRecoil(tRaw) {
+  let maxR = 0;
+  for (const ti of IMPACTS) {
+    const dt = tRaw - ti;
+    if (dt >= 0 && dt < 0.32) {
+      maxR = Math.max(maxR, (1 - dt / 0.32));
+    }
+  }
+  return maxR;
+}
+
 function renderAtFrame(frameIdx) {
   const tRaw = frameIdx / FPS;
   const t = applyHitStop(tRaw, FPS, IMPACTS, 2);
@@ -564,6 +672,19 @@ function renderAtFrame(frameIdx) {
     [gald, luna, raika, hino].forEach((c) => animateCape(c.userData.cape, t, 0));
     baseCam = [0, 3.2, 12.2 + prog * 2.8];
   }
+
+  // Expressive alive character acting & combat choreography across all scenes
+  const spkRole = activeLine ? (SPEAKER_MAP[activeLine.speaker] || '') : '';
+  const recoil = getImpactRecoil(tRaw);
+  const isCombat = (s.id === 2 || s.id === 4 || s.id === 7 || s.id === 9);
+  const curStone = s.id === 8 ? (t < 262.2 ? 0 : Math.min(1, (t - 262.2) / 0.6)) : (s.id === 9 ? Math.max(0, 1 - Math.max(0, (t - 291.0) / 0.6)) : 0);
+  if (hino.visible) animateActor(hino, 'hino', t, { baseX: hino.position.x, baseY: hino.position.y, baseZ: hino.position.z, faceY: Math.PI * 0.45, combat: isCombat, speaking: spkRole === 'hino', stone: curStone, recoil });
+  if (pofu.visible) animateActor(pofu, 'pofu', t, { baseX: pofu.position.x, baseY: pofu.position.y, baseZ: pofu.position.z, faceY: s.id === 2 ? -Math.PI * 0.45 : Math.PI * 0.35, combat: isCombat, speaking: spkRole === 'pofu', stone: 0, recoil: recoil * 0.6 });
+  if (luna.visible) animateActor(luna, 'luna', t, { baseX: luna.position.x, baseY: luna.position.y, baseZ: luna.position.z, faceY: Math.PI * 0.38, combat: isCombat, speaking: spkRole === 'luna', stone: curStone, recoil: recoil * 0.5 });
+  if (gald.visible) animateActor(gald, 'gald', t, { baseX: gald.position.x, baseY: gald.position.y, baseZ: gald.position.z, faceY: Math.PI * 0.42, combat: isCombat, speaking: spkRole === 'gald', stone: curStone, recoil: recoil * 0.7 });
+  if (raika.visible) animateActor(raika, 'raika', t, { baseX: raika.position.x, baseY: raika.position.y, baseZ: raika.position.z, faceY: Math.PI * 0.40, combat: isCombat, speaking: spkRole === 'raika', stone: curStone, recoil: recoil * 0.8 });
+  if (garm.visible) animateActor(garm, 'garm', t, { baseX: garm.position.x, baseY: garm.position.y, baseZ: garm.position.z, faceY: -Math.PI * 0.42, combat: isCombat, speaking: spkRole === 'garm', stone: 0, recoil: recoil * 0.5 });
+  if (nullKing.visible) animateActor(nullKing, 'null', t, { baseX: nullKing.position.x, baseY: nullKing.position.y, baseZ: nullKing.position.z, faceY: -Math.PI * 0.35, combat: isCombat, speaking: spkRole === 'null', stone: 0, recoil: recoil * 0.4 });
 
   // Dynamic speaker-synced multi-angle camera director
   const cutSlot = Math.floor(tRaw / 4.2) % 3;

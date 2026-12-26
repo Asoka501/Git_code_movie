@@ -22,15 +22,15 @@ function midiToHz(m) {
 
 // 9 character prosody profiles (wide dynamic range for announcer/shonen energy)
 const VOICE_PROFILES = {
-  narrator_deep:    { basePitch: 0.78, baseRate: 1.06, vol: 1.00, hype: 0.45, preferGender: 'male' },
-  hino_hotblooded:  { basePitch: 1.06, baseRate: 1.24, vol: 1.00, hype: 1.00, preferGender: 'male' },
-  pofu_fairy:       { basePitch: 1.56, baseRate: 1.18, vol: 0.96, hype: 0.85, preferGender: 'female' },
-  luna_priestess:   { basePitch: 1.26, baseRate: 1.06, vol: 0.95, hype: 0.40, preferGender: 'female' },
-  gald_knight:      { basePitch: 0.74, baseRate: 1.04, vol: 0.98, hype: 0.65, preferGender: 'male' },
-  announcer_bright: { basePitch: 1.18, baseRate: 1.30, vol: 1.00, hype: 1.25, preferGender: 'male' },
-  raika_lightning:  { basePitch: 1.22, baseRate: 1.32, vol: 0.98, hype: 0.95, preferGender: 'female' },
-  null_voidking:    { basePitch: 0.56, baseRate: 0.92, vol: 1.00, hype: 0.55, preferGender: 'male' },
-  garm_general:     { basePitch: 0.64, baseRate: 0.96, vol: 1.00, hype: 0.70, preferGender: 'male' },
+  narrator_deep:    { basePitch: 0.78, baseRate: 1.32, vol: 1.00, hype: 0.45, preferGender: 'male' },
+  hino_hotblooded:  { basePitch: 1.06, baseRate: 1.46, vol: 1.00, hype: 1.00, preferGender: 'male' },
+  pofu_fairy:       { basePitch: 1.56, baseRate: 1.40, vol: 0.96, hype: 0.85, preferGender: 'female' },
+  luna_priestess:   { basePitch: 1.26, baseRate: 1.28, vol: 0.95, hype: 0.40, preferGender: 'female' },
+  gald_knight:      { basePitch: 0.74, baseRate: 1.26, vol: 0.98, hype: 0.65, preferGender: 'male' },
+  announcer_bright: { basePitch: 1.18, baseRate: 1.52, vol: 1.00, hype: 1.25, preferGender: 'male' },
+  raika_lightning:  { basePitch: 1.22, baseRate: 1.54, vol: 0.98, hype: 0.95, preferGender: 'female' },
+  null_voidking:    { basePitch: 0.56, baseRate: 1.16, vol: 1.00, hype: 0.55, preferGender: 'male' },
+  garm_general:     { basePitch: 0.64, baseRate: 1.20, vol: 1.00, hype: 0.70, preferGender: 'male' },
 };
 
 // High-dopamine 16th-note scene arrangements (with real lead melodies!)
@@ -274,6 +274,13 @@ export class MovieAudioEngine {
       this.speechQueue.shift();
     }
 
+    const isNarration = ln.voice_profile === 'narrator_deep';
+    const totalChars = phrases.reduce((sum, p) => sum + p.length, 0);
+    const slotDur = Math.max(1.2, (ln.end_s || 0) - (ln.start_s || 0));
+    // Target finishing inside 88% of the visual subtitle slot (0.165s/char baseline at 1.0x)
+    const fitRate = (totalChars * 0.165) / (slotDur * 0.88);
+    const effectiveBaseRate = Math.max(prof.baseRate, Math.min(2.0, fitRate));
+
     phrases.forEach((phrase, idx) => {
       const isExclaim = /[！!]/.test(phrase);
       const isQuestion = /[？?]/.test(phrase);
@@ -285,21 +292,24 @@ export class MovieAudioEngine {
 
       if (isExclaim) {
         pitchOffset += 0.22 * prof.hype;
-        rateOffset += 0.14 * prof.hype;
+        rateOffset += 0.12 * prof.hype;
         volMult = 1.05;
       } else if (isQuestion) {
         pitchOffset += 0.16 * prof.hype;
         rateOffset -= 0.03;
       } else if (isPause) {
         pitchOffset -= 0.07;
-        rateOffset -= 0.13;
+        rateOffset -= 0.10;
       }
 
       this.speechQueue.push({
         text: phrase,
         prof,
+        isNarration,
+        endS: ln.end_s || 9999,
+        gapAfterMs: idx === phrases.length - 1 ? (isNarration ? 220 : 80) : 0,
         pitch: Math.max(0.42, Math.min(1.95, prof.basePitch + pitchOffset)),
-        rate: Math.max(0.72, Math.min(1.75, prof.baseRate + rateOffset)),
+        rate: Math.max(0.95, Math.min(2.05, effectiveBaseRate + rateOffset)),
         vol: Math.max(0, Math.min(1, prof.vol * volMult * this.volume)),
       });
     });
@@ -309,6 +319,11 @@ export class MovieAudioEngine {
 
   _pumpSpeechQueue() {
     if (this.isSpeakingNow || !this.speechQueue.length || !this.enabled || !this.voiceEnabled) return;
+    // Drop stale phrases that drifted >1.8s past their visual subtitle slot
+    while (this.speechQueue.length && this.lastTime > 0 && this.lastTime > this.speechQueue[0].endS + 1.8) {
+      this.speechQueue.shift();
+    }
+    if (!this.speechQueue.length) return;
     const item = this.speechQueue.shift();
     const synth = window.speechSynthesis;
     const utt = new SpeechSynthesisUtterance(item.text);
@@ -316,10 +331,9 @@ export class MovieAudioEngine {
     const v = this._pickVoice(item.prof);
     if (v) utt.voice = v;
 
-    // Gentle catch-up boost if several phrases are queued (zero truncation!)
-    const backlogBoost = this.speechQueue.length >= 3 ? Math.min(0.32, (this.speechQueue.length - 2) * 0.07) : 0;
+    const backlogBoost = this.speechQueue.length >= 2 ? Math.min(0.40, (this.speechQueue.length - 1) * 0.12) : 0;
     utt.pitch = item.pitch;
-    utt.rate = Math.min(1.78, item.rate + backlogBoost);
+    utt.rate = Math.min(2.15, item.rate + backlogBoost);
     utt.volume = item.vol;
 
     this.isSpeakingNow = true;
@@ -328,8 +342,12 @@ export class MovieAudioEngine {
         clearTimeout(this._speechWatchdog);
         this._speechWatchdog = null;
       }
-      this.isSpeakingNow = false;
-      this._pumpSpeechQueue();
+      if (item.gapAfterMs > 0) {
+        setTimeout(() => { this.isSpeakingNow = false; this._pumpSpeechQueue(); }, item.gapAfterMs);
+      } else {
+        this.isSpeakingNow = false;
+        this._pumpSpeechQueue();
+      }
     };
     utt.onend = done;
     utt.onerror = done;
@@ -1087,7 +1105,9 @@ export class MovieAudioEngine {
     let isSubtitleActive = false;
     for (const ln of this.master.lines) {
       if (t >= ln.start_s && t <= ln.end_s) isSubtitleActive = true;
-      if (t >= ln.start_s && t < ln.start_s + 0.9 && !this.queuedLines.has(ln.id)) {
+      const isNarr = ln.voice_profile === 'narrator_deep';
+      const triggerAt = Math.max(0, ln.start_s + (isNarr ? -0.12 : 0.16));
+      if (t >= triggerAt && t < triggerAt + 0.85 && !this.queuedLines.has(ln.id)) {
         this.queuedLines.add(ln.id);
         this._enqueueLine(ln);
       }

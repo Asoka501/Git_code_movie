@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Git_code_movie v2 — Three.js Toon Prototype</title>
+  <title>星屑ブロウル ～虚空の使者～ v2 (Three.js WebGL)</title>
   <style>
     html, body { margin: 0; padding: 0; overflow: hidden; background: #07040f; }
-    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+    #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    #stage, #hud { position: absolute; width: 1280px; height: 720px; max-width: 100vw; max-height: 100vh; }
+    #stage canvas, #hud { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   </style>
   <script type="importmap">
     {
@@ -18,6 +20,10 @@
   </script>
 </head>
 <body>
+  <div id="wrap">
+    <div id="stage"></div>
+    <canvas id="hud"></canvas>
+  </div>
   <script type="module" src="./src/scene.js"></script>
 </body>
 </html>

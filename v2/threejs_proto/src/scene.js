@@ -20,7 +20,7 @@ import {
 import {
   buildArenaEnv, buildRuinsEnv, buildFortressEnv, buildThroneEnv,
 } from './environments3d.js';
-import { createVoidSeed, createShockwaveRing, createEnergyBeam } from './vfx3d.js';
+import { createVoidSeed, createShockwaveRing, createEnergyBeam, createSlashRibbon, createLightningArc, updateLightningArc, createAfterimagePool, updateAfterimages } from './vfx3d.js';
 import { fovPunch, dutchAngle, applyHitStop, impactShake } from './easing.js';
 import { MovieAudioEngine } from './audio_engine.js';
 
@@ -223,7 +223,21 @@ const shockRings = [
 ];
 const breakBeam = createEnergyBeam(0xffe875);
 const convBeams = [0x6bb8ff, 0x3ce8ff, 0xff5a66, 0xff8c33].map((c) => createEnergyBeam(c));
-scene.add(voidSeed, ...shockRings, breakBeam, ...convBeams);
+// 3D Slash Ribbons, Crackling Lightning Arcs & Shunpo Afterimage Pools
+const slashRed = createSlashRibbon(0xffffff, 0xff3b5c);
+const slashGold = createSlashRibbon(0xfffbe0, 0xffb833);
+const slashCyan = createSlashRibbon(0xe8ffff, 0x3ce8ff);
+const slashes = [slashRed, slashGold, slashCyan];
+const lightningArcs = [
+  createLightningArc(0x45ebff, 14),
+  createLightningArc(0xffe866, 14),
+  createLightningArc(0xe664ff, 14),
+  createLightningArc(0xff80ff, 14),
+];
+const afterHino = createAfterimagePool(5, 0xff6b1e);
+const afterRaika = createAfterimagePool(6, 0x45ebff);
+const afterGald = createAfterimagePool(5, 0xff4757);
+scene.add(voidSeed, ...shockRings, breakBeam, ...convBeams, ...slashes, ...lightningArcs, ...afterHino, ...afterRaika, ...afterGald);
 
 function getSceneMeta(t) {
   for (const s of master.scenes) {
@@ -247,6 +261,9 @@ function hideAll() {
   convBeams.forEach((b) => { b.visible = false; });
   shockRings.forEach((r) => { r.visible = false; });
   voidlings.forEach((v) => { v.visible = false; });
+  slashes.forEach((s) => { s.visible = false; });
+  lightningArcs.forEach((l) => { l.visible = false; });
+  [...afterHino, ...afterRaika, ...afterGald].forEach((a) => { a.visible = false; });
 }
 
 function speakerFocusOffset(spk) {
@@ -733,6 +750,62 @@ function renderAtFrame(frameIdx) {
   if (raika.visible) animateActor(raika, 'raika', t, { baseX: raika.position.x, baseY: raika.position.y, baseZ: raika.position.z, faceY: Math.PI * 0.40, combat: isCombat, speaking: spkRole === 'raika', stone: curStone, recoil: recoil * 0.8 });
   if (garm.visible) animateActor(garm, 'garm', t, { baseX: garm.position.x, baseY: garm.position.y, baseZ: garm.position.z, faceY: -Math.PI * 0.42, combat: isCombat, speaking: spkRole === 'garm', stone: 0, recoil: recoil * 0.5 });
   if (nullKing.visible) animateActor(nullKing, 'null', t, { baseX: nullKing.position.x, baseY: nullKing.position.y, baseZ: nullKing.position.z, faceY: -Math.PI * 0.35, combat: isCombat, speaking: spkRole === 'null', stone: 0, recoil: recoil * 0.4 });
+
+  // Animate 3D Void Seed second ring
+  if (voidSeed.visible && voidSeed.userData.rim2) {
+    voidSeed.userData.rim2.rotation.z = -t * 1.6;
+  }
+
+  // Animate 3D Slash Ribbons on combat impacts & cut-ins!
+  for (const ti of IMPACTS) {
+    const dt = tRaw - ti;
+    if (dt >= 0 && dt < 0.45) {
+      const p = dt / 0.45;
+      const sc = 0.65 + p * 1.85;
+      slashRed.visible = true;
+      slashRed.position.set(1.2, 1.8, 0.4);
+      slashRed.rotation.set(0.25, 0.15, -0.7 + p * 2.4);
+      slashRed.scale.setScalar(sc);
+
+      slashCyan.visible = (s.id === 7 || s.id === 9 || ti >= 215);
+      slashCyan.position.set(-0.6, 1.6, 0.5);
+      slashCyan.rotation.set(-0.35, 0.25, 1.9 - p * 2.8);
+      slashCyan.scale.setScalar(sc * 0.85);
+      break;
+    }
+  }
+  if (s.id === 2 || s.id === 7) {
+    const pulse = (t * 2.4) % 1.0;
+    if (pulse < 0.35) {
+      slashGold.visible = true;
+      slashGold.position.set(s.id === 2 ? 0.0 : 2.1, 1.6, 0.2);
+      slashGold.rotation.set(0.2, 0, -1.2 + pulse * 6.0);
+      slashGold.scale.setScalar(0.55 + pulse * 2.6);
+    }
+  }
+
+  // Animate crackling 3D Lightning Arcs
+  if (raika.visible && (s.id === 6 || s.id === 7 || s.id === 9)) {
+    lightningArcs[0].visible = true;
+    updateLightningArc(lightningArcs[0], [raika.position.x - 0.6, raika.position.y + 1.8, raika.position.z], [raika.position.x + 0.9, raika.position.y + 0.8, raika.position.z + 0.3], t, 0.65);
+    if (s.id === 7) {
+      lightningArcs[1].visible = true;
+      updateLightningArc(lightningArcs[1], [raika.position.x, raika.position.y + 1.4, 0], [3.6, 1.8, 0], t + 0.4, 0.85);
+    }
+  }
+  if (nullKing.visible && (s.id === 8 || s.id === 9)) {
+    lightningArcs[2].visible = true;
+    updateLightningArc(lightningArcs[2], [nullKing.position.x - 1.5, nullKing.position.y + 3.2, -0.4], [nullKing.position.x + 1.5, nullKing.position.y + 1.1, -0.2], t, 0.95);
+    lightningArcs[3].visible = (s.id === 9 && t >= 303.0 && t <= 316.8);
+    if (lightningArcs[3].visible) {
+      updateLightningArc(lightningArcs[3], [0.6, 1.6, 0], [nullKing.position.x, 1.9, 0], t * 1.6, 1.15);
+    }
+  }
+
+  // Animate Shunpo (瞬歩) Character Afterimage Trails during high-speed battle!
+  updateAfterimages(afterHino, hino.position, 1, hino.visible && (s.id === 2 || s.id === 7), t);
+  updateAfterimages(afterRaika, raika.position, 1, raika.visible && (s.id === 6 || s.id === 7 || s.id === 9), t);
+  updateAfterimages(afterGald, gald.position, 1, gald.visible && (s.id === 7 || s.id === 9), t);
 
   // BLEACH-style 6-shot extreme cinematography director (2.8s snappy cut cadence!)
   let shotFov = 48;

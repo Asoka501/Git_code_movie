@@ -46,27 +46,17 @@
     .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip { font-size: 11px; padding: 4px 9px; white-space: nowrap; }
-    #startOverlay {
-      position: fixed; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      background: radial-gradient(circle at center, rgba(10,18,24,0.68), rgba(2,3,6,0.94));
-      transition: opacity 0.6s ease;
+    #audioToast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+      padding: 8px 18px; border-radius: 999px;
+      background: rgba(18, 22, 32, 0.82);
+      border: 1px solid rgba(240, 208, 128, 0.55);
+      color: #fae8b8; font-size: 12px; letter-spacing: 0.08em;
+      backdrop-filter: blur(8px); cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.45s ease;
     }
-    #startOverlay.hidden { opacity: 0; pointer-events: none; }
-    #startTitle {
-      font-size: clamp(22px, 3.6vw, 42px); letter-spacing: 0.22em; color: #f4df9e;
-      text-shadow: 0 0 28px rgba(230,190,90,0.48);
-      text-align: center; padding: 0 20px;
-    }
-    #startSub {
-      font-size: 13px; color: #b7c2cc; letter-spacing: 0.12em; text-align: center; padding: 0 16px;
-    }
-    #startBtn {
-      padding: 12px 32px; font-size: 15px; border-radius: 999px;
-      background: linear-gradient(135deg, rgba(206,166,70,0.92), rgba(140,104,34,0.92));
-      border: 1px solid #ffebb0; color: #120d02; font-weight: 700;
-      box-shadow: 0 0 28px rgba(230,186,84,0.42);
-    }
+    #audioToast.hidden { opacity: 0; pointer-events: none; }
   </style>
   <script type="importmap">
     {
@@ -81,16 +71,12 @@
   <canvas id="stage"></canvas>
   <canvas id="hud"></canvas>
 
-  <div id="startOverlay">
-    <div id="startTitle">映画『ゼルダの伝説』トレーラー</div>
-    <div id="startSub">100% PURE CODE CINEMA — Three.js PBR + UnrealBloom + GLSL + Web Audio (2:19)</div>
-    <button id="startBtn">▶ 音付きで再生開始</button>
-  </div>
+  <div id="audioToast" class="hidden">🔊 画面をクリック / キー入力で音声ロックを解除</div>
 
   <div id="chrome">
     <div class="row">
       <button id="playBtn">⏸ 一時停止</button>
-      <button id="audioBtn">🔇 音ON</button>
+      <button id="audioBtn" class="active">🔊 音ON</button>
       <input id="scrub" type="range" min="0" max="138.5" step="0.05" value="0" />
       <span id="timeLabel">0:00 / 2:19</span>
       <button id="fsBtn">⛶ 全画面</button>
@@ -348,8 +334,7 @@
     const timeLabel = document.getElementById('timeLabel');
     const fsBtn = document.getElementById('fsBtn');
     const chipsDiv = document.getElementById('chips');
-    const startOverlay = document.getElementById('startOverlay');
-    const startBtn = document.getElementById('startBtn');
+    const audioToast = document.getElementById('audioToast');
     const chrome = document.getElementById('chrome');
 
     SHOTS.forEach((s) => {
@@ -359,7 +344,8 @@
       chipsDiv.appendChild(b);
     });
 
-    let playing = false, curTime = 0, lastTs = performance.now(), dimTimer = null;
+    // Autoplay video + attempt immediate Web Audio enable on load/reload
+    let playing = true, curTime = 0, lastTs = performance.now(), dimTimer = null;
     function fmt(sec) {
       const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
       return `${m}:${String(s).padStart(2, '0')}`;
@@ -371,12 +357,31 @@
     }
     window.addEventListener('mousemove', bumpChrome);
 
-    startBtn.onclick = () => {
-      startOverlay.classList.add('hidden');
-      audio.enable();
-      audioBtn.textContent = '🔊 音ON'; audioBtn.classList.add('active');
-      playing = true; lastTs = performance.now(); bumpChrome();
-    };
+    function tryAutoAudio() {
+      try {
+        audio.enable();
+        audioBtn.textContent = '🔊 音ON';
+        audioBtn.classList.add('active');
+        if (audio.ctx && audio.ctx.state === 'suspended') {
+          audioToast.classList.remove('hidden');
+          const unlock = () => {
+            if (audio.enabled && audio.ctx) {
+              audio.ctx.resume().then(() => audioToast.classList.add('hidden')).catch(() => {});
+            } else {
+              audioToast.classList.add('hidden');
+            }
+          };
+          window.addEventListener('pointerdown', unlock, { once: true });
+          window.addEventListener('keydown', unlock, { once: true });
+        } else {
+          audioToast.classList.add('hidden');
+        }
+      } catch (_) {
+        audioToast.classList.remove('hidden');
+      }
+    }
+    tryAutoAudio();
+    bumpChrome();
     playBtn.onclick = () => {
       playing = !playing; lastTs = performance.now();
       playBtn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';

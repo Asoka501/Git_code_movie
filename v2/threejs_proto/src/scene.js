@@ -188,6 +188,32 @@ const nullKing = createNull();
 const voidlings = Array.from({ length: 7 }, () => createVoidling());
 scene.add(hino, pofu, luna, gald, raika, garm, nullKing, ...voidlings);
 
+// BLEACH-style Reiatsu (霊圧) spiritual-pressure ground rings + vertical rim shroud
+function attachReiatsu(char, colorHex, scale = 1.0) {
+  const grp = new THREE.Group();
+  const baseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.55 * scale, 0.92 * scale, 32),
+    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  baseRing.rotation.x = -Math.PI * 0.5;
+  baseRing.position.y = 0.06;
+  const shroud = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.75 * scale, 0.42 * scale, 2.5 * scale, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  shroud.position.y = 1.25 * scale;
+  grp.add(baseRing, shroud);
+  char.add(grp);
+  char.userData.reiatsu = grp;
+}
+attachReiatsu(hino, 0xff6b1e, 1.05);
+attachReiatsu(pofu, 0xffe066, 0.85);
+attachReiatsu(luna, 0x70c8ff, 1.0);
+attachReiatsu(gald, 0xff4757, 1.18);
+attachReiatsu(raika, 0x45ebff, 1.0);
+attachReiatsu(garm, 0xb845ff, 1.55);
+attachReiatsu(nullKing, 0xff85ff, 1.85);
+
 // VFX
 const voidSeed = createVoidSeed();
 const shockRings = [
@@ -246,12 +272,29 @@ function drawHUD(t, s, activeLine) {
   hctx.fillStyle = vg;
   hctx.fillRect(0, 0, W, H);
 
-  // Impact white flash
+  // BLEACH-style monochrome impact frame + razor diagonal ink slash lines
   for (const ti of IMPACTS) {
     const dt = t - ti;
-    if (dt >= 0 && dt < 0.28) {
-      hctx.fillStyle = `rgba(255,248,255,${(0.46 * Math.exp(-dt * 12)).toFixed(3)})`;
-      hctx.fillRect(0, 0, W, H);
+    if (dt >= 0 && dt < 0.30) {
+      if (dt < 0.075) {
+        hctx.save();
+        hctx.fillStyle = dt < 0.038 ? 'rgba(255,255,255,0.82)' : 'rgba(8,4,18,0.78)';
+        hctx.fillRect(0, 0, W, H);
+        // Razor diagonal slash arcs across viewport
+        hctx.strokeStyle = dt < 0.038 ? '#0b0518' : '#ffffff';
+        for (let k = 0; k < 5; k++) {
+          hctx.lineWidth = 10 - k * 1.6;
+          hctx.beginPath();
+          const yo = H * (0.15 + k * 0.16);
+          hctx.moveTo(-40, yo + 180);
+          hctx.lineTo(W + 40, yo - 190);
+          hctx.stroke();
+        }
+        hctx.restore();
+      } else {
+        hctx.fillStyle = `rgba(255,246,255,${(0.48 * Math.exp(-dt * 11)).toFixed(3)})`;
+        hctx.fillRect(0, 0, W, H);
+      }
       break;
     }
   }
@@ -475,6 +518,11 @@ function animateActor(actor, role, t, { baseX = 0, baseY = 0, baseZ = 0, faceY =
   actor.position.set(baseX + dx, baseY + dy, baseZ + dz);
   actor.rotation.set(rx, ry, rz);
   actor.scale.set(sx, sy, sz);
+  if (actor.userData.reiatsu) {
+    const rPulse = 1 + Math.sin(t * (combat || speaking ? 14.0 : 4.2)) * (combat || speaking ? 0.16 : 0.05);
+    actor.userData.reiatsu.scale.set(rPulse, 1 + (combat ? 0.25 : 0), rPulse);
+    actor.userData.reiatsu.rotation.y = t * (combat ? 2.4 : 0.6);
+  }
 }
 
 function getImpactRecoil(tRaw) {
@@ -686,20 +734,61 @@ function renderAtFrame(frameIdx) {
   if (garm.visible) animateActor(garm, 'garm', t, { baseX: garm.position.x, baseY: garm.position.y, baseZ: garm.position.z, faceY: -Math.PI * 0.42, combat: isCombat, speaking: spkRole === 'garm', stone: 0, recoil: recoil * 0.5 });
   if (nullKing.visible) animateActor(nullKing, 'null', t, { baseX: nullKing.position.x, baseY: nullKing.position.y, baseZ: nullKing.position.z, faceY: -Math.PI * 0.35, combat: isCombat, speaking: spkRole === 'null', stone: 0, recoil: recoil * 0.4 });
 
-  // Dynamic speaker-synced multi-angle camera director
-  const cutSlot = Math.floor(tRaw / 4.2) % 3;
-  if (activeLine && s.id !== 1 && s.id !== 4) {
+  // BLEACH-style 6-shot extreme cinematography director (2.8s snappy cut cadence!)
+  let shotFov = 48;
+  const cutSlot = Math.floor(tRaw / 2.8) % 6;
+  const cutLocal = (tRaw % 2.8) / 2.8;
+  const snapZoom = 1 - Math.exp(-cutLocal * 9.0);
+
+  if (s.id === 9 && tRaw >= 303.0 && tRaw <= 317.0) {
+    // 360° Orbiting Bullet-Time Climax Shot around heroes & Null!
+    const ang = (tRaw - 303.0) * 0.42;
+    const dist = 10.5 + Math.sin((tRaw - 303.0) * 0.8) * 1.8;
+    baseCam = [Math.sin(ang) * dist, 2.4 + Math.cos(ang * 2) * 0.9, Math.cos(ang) * dist];
+    baseLook = [1.4, 1.9, -0.2];
+    shotFov = 62;
+    dutch += Math.sin(ang * 2) * 0.18;
+  } else if (activeLine && s.id !== 1 && s.id !== 4) {
     const [fx, fy] = speakerFocusOffset(activeLine.speaker);
-    if (cutSlot === 1) {
-      baseCam = [fx * 0.85, fy + 0.35, 7.6];
-      baseLook = [fx * 0.8, fy - 0.1, 0];
+    if (cutSlot === 0) {
+      // Wide anamorphic establishing
+      shotFov = 60;
+      dutch += -0.06;
+    } else if (cutSlot === 1) {
+      // Iconic BLEACH worm's-eye low-angle hero shot looking UP against sky!
+      baseCam = [fx * 0.72, 0.72, 6.2 - snapZoom * 0.6];
+      baseLook = [fx * 0.78, fy + 0.55, 0];
+      shotFov = 58;
+      dutch += -0.20; // ~ -11.5° dramatic diagonal!
     } else if (cutSlot === 2) {
-      baseCam = [fx * 0.4 + 2.2, 2.2, 9.8];
-      baseLook = [fx * 0.4, 1.9, -0.5];
+      // Compressed 85mm telephoto face/eye close-up
+      baseCam = [fx * 0.88, fy + 0.18, 5.4 - snapZoom * 0.5];
+      baseLook = [fx * 0.86, fy + 0.08, 0];
+      shotFov = 31;
+      dutch += 0.08;
+    } else if (cutSlot === 3) {
+      // Extreme diagonal over-the-shoulder duel framing
+      baseCam = [fx * 0.35 + 3.2, 1.85, 7.6];
+      baseLook = [fx * 0.5, fy - 0.15, -0.4];
+      shotFov = 52;
+      dutch += 0.25; // ~ +14.3° aggressive Dutch tilt!
+    } else if (cutSlot === 4) {
+      // Steep high-angle tactical crash shot
+      baseCam = [fx * 0.45 - 2.4, 6.1, 8.8 - snapZoom * 1.1];
+      baseLook = [fx * 0.3, 1.4, -0.6];
+      shotFov = 68;
+      dutch += -0.14;
+    } else {
+      // Dynamic lateral whip-orbit crash sweep
+      const sweep = (cutLocal - 0.5) * 4.8;
+      baseCam = [fx * 0.5 + sweep, 2.25, 8.2 - snapZoom * 0.7];
+      baseLook = [fx * 0.5, fy, 0];
+      shotFov = 56;
+      dutch += sweep * 0.04;
     }
   }
 
-  camera.fov = fovPunch(46, tRaw, IMPACTS, 12, 7.5);
+  camera.fov = fovPunch(shotFov, tRaw, IMPACTS, 16, 8.2);
   camera.updateProjectionMatrix();
   const sh = impactShake(tRaw, IMPACTS, 0.36, 8.8);
   camera.position.set(baseCam[0] + sh.x, baseCam[1] + sh.y, baseCam[2]);

@@ -355,46 +355,330 @@
     }
     grpField.add(riders);
 
-    // --- 3. Deep Deku Forest + Volumetric God Rays ---
+    // --- Procedural CanvasTexture Helpers (Pure Code PBR) ---
+    function makeBarkTextures() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const bc = document.createElement('canvas'); bc.width = 512; bc.height = 512;
+      const bg = bc.getContext('2d');
+
+      g.fillStyle = '#241a13'; g.fillRect(0, 0, 512, 512);
+      bg.fillStyle = '#606060'; bg.fillRect(0, 0, 512, 512);
+
+      // Deep vertical fissures & bark ridges
+      for (let i = 0; i < 160; i++) {
+        const x = (i / 160) * 512 + (Math.random() - 0.5) * 4;
+        const w = 1.5 + Math.random() * 5.5;
+        const dark = Math.random() < 0.52;
+        g.strokeStyle = dark ? `rgba(10,7,5,${0.45 + Math.random() * 0.45})` : `rgba(74,56,39,${0.25 + Math.random() * 0.4})`;
+        g.lineWidth = w;
+        bg.strokeStyle = dark ? `rgba(15,15,15,${0.55 + Math.random() * 0.4})` : `rgba(215,215,215,${0.35 + Math.random() * 0.4})`;
+        bg.lineWidth = w;
+        g.beginPath(); bg.beginPath();
+        let y = 0, cx = x;
+        g.moveTo(cx, y); bg.moveTo(cx, y);
+        while (y < 512) {
+          y += 18 + Math.random() * 26;
+          cx += (Math.random() - 0.5) * 9;
+          g.lineTo(cx, y); bg.lineTo(cx, y);
+        }
+        g.stroke(); bg.stroke();
+      }
+      // Subtle horizontal knots / cross fractures
+      for (let i = 0; i < 42; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const r = 6 + Math.random() * 16;
+        g.strokeStyle = 'rgba(12,8,5,0.45)'; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(x, y, r, r * 0.32, (Math.random() - 0.5) * 0.3, 0, Math.PI * 2); g.stroke();
+        bg.strokeStyle = 'rgba(20,20,20,0.55)'; bg.lineWidth = 2.5;
+        bg.beginPath(); bg.ellipse(x, y, r, r * 0.32, (Math.random() - 0.5) * 0.3, 0, Math.PI * 2); bg.stroke();
+      }
+      // Moss mottling patches (denser near base/lower UVs)
+      for (let i = 0; i < 110; i++) {
+        const x = Math.random() * 512;
+        const y = Math.pow(Math.random(), 0.72) * 512;
+        const r = 10 + Math.random() * 34;
+        const mg = g.createRadialGradient(x, y, 2, x, y, r);
+        mg.addColorStop(0, `rgba(48,88,38,${0.32 + Math.random() * 0.34})`);
+        mg.addColorStop(0.6, `rgba(34,64,28,${0.18 + Math.random() * 0.2})`);
+        mg.addColorStop(1, 'rgba(34,64,28,0)');
+        g.fillStyle = mg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 3);
+      const bumpMap = new THREE.CanvasTexture(bc);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(2, 3);
+      return { map, bumpMap };
+    }
+
+    function makeForestFloorTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      g.fillStyle = '#111d11'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 240; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512, r = 14 + Math.random() * 52;
+        const rg = g.createRadialGradient(x, y, 2, x, y, r);
+        const moss = Math.random() < 0.65;
+        rg.addColorStop(0, moss ? 'rgba(42,74,32,0.34)' : 'rgba(54,40,24,0.28)');
+        rg.addColorStop(1, 'rgba(17,29,17,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      for (let i = 0; i < 280; i++) {
+        g.fillStyle = Math.random() < 0.4 ? 'rgba(98,118,52,0.35)' : 'rgba(72,54,30,0.32)';
+        g.beginPath();
+        g.ellipse(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 4, 1 + Math.random() * 2, Math.random() * Math.PI, 0, Math.PI * 2);
+        g.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 6);
+      return tex;
+    }
+
+    function makeMarbleFloorTextures() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const tiles = 4, s = 512 / tiles;
+      for (let ry = 0; ry < tiles; ry++) {
+        for (let rx = 0; rx < tiles; rx++) {
+          const light = (rx + ry) % 2 === 0;
+          g.fillStyle = light ? '#c7bfb0' : '#242228';
+          g.fillRect(rx * s, ry * s, s, s);
+          // Delicate marble veining
+          g.save(); g.beginPath(); g.rect(rx * s, ry * s, s, s); g.clip();
+          for (let v = 0; v < 7; v++) {
+            g.strokeStyle = light ? `rgba(110,104,96,${0.12 + Math.random() * 0.14})` : `rgba(165,158,148,${0.1 + Math.random() * 0.14})`;
+            g.lineWidth = 0.8 + Math.random() * 2.1;
+            g.beginPath();
+            let px = rx * s + Math.random() * s, py = ry * s;
+            g.moveTo(px, py);
+            while (py < (ry + 1) * s) { py += 20; px += (Math.random() - 0.5) * 28; g.lineTo(px, py); }
+            g.stroke();
+          }
+          g.restore();
+          // Gold inlaid seam border
+          g.strokeStyle = 'rgba(182,150,86,0.35)';
+          g.lineWidth = 2;
+          g.strokeRect(rx * s + 1, ry * s + 1, s - 2, s - 2);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 8);
+      return tex;
+    }
+
+    function makeStainedGlassTexture(variant = 0) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 768;
+      const g = c.getContext('2d');
+      g.fillStyle = '#0c0b10'; g.fillRect(0, 0, 256, 768);
+
+      // Pointed gothic lancet clip
+      g.save();
+      g.beginPath();
+      g.moveTo(14, 756); g.lineTo(14, 210);
+      g.quadraticCurveTo(18, 70, 128, 16);
+      g.quadraticCurveTo(238, 70, 242, 210);
+      g.lineTo(242, 756); g.closePath();
+      g.clip();
+
+      // Radiant vertical glass gradient (amber/gold core, sapphire/emerald sides)
+      const bg = g.createLinearGradient(0, 16, 0, 756);
+      if (variant === 1) {
+        bg.addColorStop(0, '#fff3b8'); bg.addColorStop(0.28, '#e8b954');
+        bg.addColorStop(0.62, '#3a6ea8'); bg.addColorStop(1, '#1e3556');
+      } else {
+        bg.addColorStop(0, '#ffe89c'); bg.addColorStop(0.32, '#c88d36');
+        bg.addColorStop(0.65, '#2b5d7c'); bg.addColorStop(1, '#193242');
+      }
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 768);
+
+      // Diamond leaded glass mosaic panes
+      const step = 36;
+      const palette = variant === 1
+        ? ['rgba(255,232,140,0.45)', 'rgba(220,165,68,0.38)', 'rgba(72,142,218,0.4)', 'rgba(186,62,58,0.32)']
+        : ['rgba(255,220,130,0.36)', 'rgba(62,130,192,0.42)', 'rgba(48,148,118,0.35)', 'rgba(218,136,52,0.36)'];
+      for (let y = 0; y < 780; y += step) {
+        for (let x = 0; x < 280; x += step) {
+          g.fillStyle = palette[(x / step + y / step) % palette.length];
+          g.beginPath();
+          g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y);
+          g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y); g.closePath();
+          g.fill();
+          g.strokeStyle = 'rgba(18,16,22,0.68)'; g.lineWidth = 2; g.stroke();
+        }
+      }
+
+      // Upper rose rosette & golden sun emblem
+      const rg = g.createRadialGradient(128, 175, 8, 128, 175, 86);
+      rg.addColorStop(0, 'rgba(255,250,210,0.95)');
+      rg.addColorStop(0.5, 'rgba(248,196,76,0.75)');
+      rg.addColorStop(1, 'rgba(248,196,76,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(128, 175, 86, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#18141a'; g.lineWidth = 5;
+      g.beginPath(); g.arc(128, 175, 62, 0, Math.PI * 2); g.stroke();
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        g.beginPath(); g.moveTo(128, 175);
+        g.lineTo(128 + Math.cos(a) * 62, 175 + Math.sin(a) * 62); g.stroke();
+      }
+      // Subtle Triforce motif inside center lancet
+      if (variant === 1) {
+        g.fillStyle = 'rgba(255,244,170,0.88)';
+        g.strokeStyle = '#30220a'; g.lineWidth = 3;
+        const drawTri = (cx, cy, s) => {
+          g.beginPath(); g.moveTo(cx, cy - s); g.lineTo(cx - s * 0.95, cy + s * 0.72);
+          g.lineTo(cx + s * 0.95, cy + s * 0.72); g.closePath(); g.fill(); g.stroke();
+        };
+        drawTri(128, 340, 26); drawTri(103, 384, 26); drawTri(153, 384, 26);
+      }
+
+      // Vertical stone mullions & horizontal transoms
+      g.strokeStyle = '#161318'; g.lineWidth = 8;
+      g.beginPath(); g.moveTo(88, 756); g.lineTo(88, 225); g.moveTo(168, 756); g.lineTo(168, 225); g.stroke();
+      for (const ty of [250, 440, 610]) {
+        g.beginPath(); g.moveTo(14, ty); g.lineTo(242, ty); g.stroke();
+      }
+      g.restore();
+
+      // Outer carved frame
+      g.strokeStyle = '#2c2724'; g.lineWidth = 14;
+      g.beginPath();
+      g.moveTo(14, 756); g.lineTo(14, 210);
+      g.quadraticCurveTo(18, 70, 128, 16);
+      g.quadraticCurveTo(238, 70, 242, 210);
+      g.lineTo(242, 756); g.closePath(); g.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    // --- 3. Deep Deku Forest + Procedural Bark + Volumetric God Rays ---
+    const { map: barkMap, bumpMap: barkBump } = makeBarkTextures();
     const forestFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 70),
-      new THREE.MeshStandardMaterial({ color: 0x162216, roughness: 0.95 }),
+      new THREE.PlaneGeometry(88, 78),
+      new THREE.MeshStandardMaterial({ map: makeForestFloorTexture(), roughness: 0.94 }),
     );
     forestFloor.rotation.x = -Math.PI * 0.5;
     grpForest.add(forestFloor);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x261d16, roughness: 0.96 });
-    for (let i = 0; i < 28; i++) {
-      const ang = (i / 28) * Math.PI * 2;
-      const dist = 5.5 + (i % 4) * 3.8;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.62, 16, 10), trunkMat);
-      tr.position.set(Math.cos(ang) * dist * 1.4, 7.5, Math.sin(ang) * dist * 0.9 - 9);
+
+    const trunkMat = new THREE.MeshStandardMaterial({
+      map: barkMap, bumpMap: barkBump, bumpScale: 0.18, roughness: 0.92, color: 0xb6a492,
+    });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x162d14, roughness: 0.88, side: THREE.DoubleSide });
+    const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4938, bumpMap: barkBump, bumpScale: 0.08, roughness: 0.9 });
+
+    // Multi-layered ancient trunks with flared roots & spreading canopy limbs
+    for (let i = 0; i < 32; i++) {
+      const ang = (i / 32) * Math.PI * 2 + (i % 3) * 0.08;
+      const dist = 5.4 + (i % 4) * 4.1;
+      const tx = Math.cos(ang) * dist * 1.45;
+      const tz = Math.sin(ang) * dist * 0.92 - 9.5;
+      const h = 15 + (i % 5) * 2.2;
+      const rBot = 0.58 + (i % 3) * 0.24;
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 0.56, rBot * 1.15, h, 12), trunkMat);
+      tr.position.set(tx, h * 0.48, tz);
+      tr.rotation.z = Math.sin(i * 1.7) * 0.06;
+      tr.rotation.x = Math.cos(i * 1.3) * 0.04;
       grpForest.add(tr);
+
+      // Flared surface roots on foreground/mid trees
+      if (dist < 14) {
+        for (let k = 0; k < 3; k++) {
+          const ra = ang + k * 2.1 + 0.5;
+          const root = new THREE.Mesh(new THREE.ConeGeometry(rBot * 0.45, 2.6, 7), trunkMat);
+          root.position.set(tx + Math.cos(ra) * (rBot * 0.8), 0.38, tz + Math.sin(ra) * (rBot * 0.8));
+          root.rotation.z = -Math.cos(ra) * 0.95;
+          root.rotation.x = Math.sin(ra) * 0.95;
+          grpForest.add(root);
+        }
+      }
+      // Spreading upper branches + foliage canopy domes
+      if (i % 2 === 0) {
+        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.26, 4.8, 7), trunkMat);
+        const side = i % 4 === 0 ? 1 : -1;
+        limb.position.set(tx + side * 1.8, h * 0.62, tz);
+        limb.rotation.z = -side * 0.85;
+        grpForest.add(limb);
+
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 + (i % 3) * 0.9, 1), canopyMat);
+        bush.scale.set(1.5, 0.65, 1.3);
+        bush.position.set(tx + side * 2.2, h * 0.72, tz);
+        grpForest.add(bush);
+      }
     }
-    // Volumetric diagonal god rays
-    for (let i = 0; i < 6; i++) {
-      const ray = new THREE.Mesh(
-        new THREE.ConeGeometry(2.6, 18, 12, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xd9f2b8, transparent: true, opacity: 0.085, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-      );
-      ray.position.set(-10 + i * 4.2, 8.5, -8 - (i % 2) * 3);
-      ray.rotation.z = -0.34;
-      grpForest.add(ray);
+
+    // Ancient mossy stone arch & pedestal behind the forest spirits
+    const archGrp = new THREE.Group();
+    archGrp.position.set(0, 0, -7.8);
+    for (const ax of [-2.4, 2.4]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.2, 0.95), mossStoneMat);
+      pillar.position.set(ax, 2.6, 0);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.3), mossStoneMat);
+      cap.position.set(ax, 5.3, 0);
+      archGrp.add(pillar, cap);
     }
+    const archTop = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.44, 8, 20, Math.PI), mossStoneMat);
+    archTop.position.set(0, 5.2, 0);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.55, 0.55, 16), mossStoneMat);
+    pedestal.position.set(0, 0.25, 1.2);
+    const runeRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.15, 28),
+      new THREE.MeshBasicMaterial({ color: 0x9ef58e, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    runeRing.rotation.x = -Math.PI * 0.5; runeRing.position.set(0, 0.55, 1.2);
+    archGrp.add(archTop, pedestal, runeRing);
+    grpForest.add(archGrp);
+
+    // Volumetric soft-edge GLSL god rays (drifting dust striations, zero hard cone edges)
+    const forestRayUniforms = { uTime: { value: 0 } };
+    const godRayMat = new THREE.ShaderMaterial({
+      uniforms: forestRayUniforms,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `
+        uniform float uTime; varying vec2 vUv;
+        void main(){
+          float horiz = pow(sin(vUv.x * 3.14159265), 2.4);
+          float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+          float stria = 0.72 + 0.28 * sin(vUv.x * 26.0 + uTime * 0.55) * cos(vUv.y * 8.0 - uTime * 0.4);
+          float dust = 0.85 + 0.15 * sin(vUv.y * 42.0 - uTime * 1.4 + vUv.x * 11.0);
+          float a = horiz * vert * stria * dust * 0.145;
+          vec3 col = mix(vec3(0.72, 0.94, 0.62), vec3(1.0, 0.96, 0.72), vUv.y);
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    const forestRays = [];
+    for (let i = 0; i < 8; i++) {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(4.2 + (i % 3) * 1.3, 21), godRayMat);
+      plane.position.set(-11 + i * 3.2, 8.6, -5.5 - (i % 3) * 2.8);
+      plane.rotation.z = -0.34 + (i % 2) * 0.04;
+      plane.rotation.y = (i % 3 - 1) * 0.22;
+      grpForest.add(plane);
+      forestRays.push(plane);
+    }
+
     // Little forest spirit silhouettes (Korok-inspired wood masks)
     const spirits = new THREE.Group();
     const spiritMat = new THREE.MeshStandardMaterial({ color: 0x4b5c34, roughness: 0.8 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x6ea63c, roughness: 0.6, side: THREE.DoubleSide });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x7bc244, roughness: 0.58, side: THREE.DoubleSide });
     for (let i = 0; i < 5; i++) {
       const sp = new THREE.Group();
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 6, 8), spiritMat);
       body.position.y = 0.52;
       const mask = new THREE.Mesh(new THREE.CircleGeometry(0.30, 8), leafMat);
       mask.position.set(0, 0.72, 0.25);
-      sp.add(body, mask);
-      sp.position.set(-3.6 + i * 1.8, 0, -3.5 - (i % 2) * 1.5);
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.95, 0.95),
+        new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xc2ff98, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
+      );
+      glow.position.set(0, 0.7, 0.22);
+      sp.add(body, mask, glow);
+      sp.position.set(-3.4 + i * 1.7, 0, -3.5 - (i % 2) * 1.4);
       spirits.add(sp);
     }
     grpForest.add(spirits);
+    // Warm sunlit bounce light inside the clearing
+    const forestSun = new THREE.PointLight(0xdef5a8, 18, 28);
+    forestSun.position.set(-2, 7.5, -5);
+    grpForest.add(forestSun);
 
     // --- 4. Blood Moon Spire ---
     const bloodSpireMat = new THREE.MeshStandardMaterial({ color: 0x0a0406, roughness: 0.9 });
@@ -411,19 +695,52 @@
     watcher.position.set(-1.6, 2.0, -2.6);
     grpBlood.add(balcony, watcher);
 
-    // --- 7. Lake Crossing Vista (GLSL Water Reflection) ---
+    // --- 7. Lake Crossing Vista (GLSL Mountain Reflection + Shoreline Foam) ---
     const waterUniforms = { uTime: { value: 0 } };
     const lakeWater = new THREE.Mesh(
-      new THREE.PlaneGeometry(160, 120, 1, 1),
+      new THREE.PlaneGeometry(180, 130, 1, 1),
       new THREE.ShaderMaterial({
         uniforms: waterUniforms,
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `
           uniform float uTime; varying vec2 vUv;
+          float ridgeProfile(float x) {
+            float p1 = exp(-pow((x - 0.30) * 6.5, 2.0)) * 0.26;
+            float p2 = exp(-pow((x - 0.44) * 7.8, 2.0)) * 0.21;
+            float p3 = exp(-pow((x - 0.62) * 6.0, 2.0)) * 0.31;
+            float p4 = exp(-pow((x - 0.76) * 6.8, 2.0)) * 0.24;
+            return p1 + p2 + p3 + p4 + 0.04 * sin(x * 38.0);
+          }
           void main(){
-            float w = sin(vUv.x * 65.0 + uTime * 2.2) * 0.5 + sin(vUv.y * 90.0 - uTime * 1.6) * 0.5;
-            vec3 col = mix(vec3(0.08, 0.20, 0.30), vec3(0.32, 0.52, 0.68), smoothstep(0.0, 1.0, vUv.y));
-            col += vec3(0.28, 0.42, 0.52) * smoothstep(0.65, 1.0, w) * 0.22;
+            float dRip = sin(vUv.y * 110.0 - uTime * 2.4 + vUv.x * 24.0) * 0.0055
+                       + sin(vUv.x * 78.0 + uTime * 1.8 - vUv.y * 42.0) * 0.004;
+            vec2 ruv = vec2(vUv.x + dRip, vUv.y);
+
+            // Sky gradient reflection
+            float fresnel = smoothstep(0.05, 0.96, vUv.y);
+            vec3 deepCol = vec3(0.06, 0.16, 0.26);
+            vec3 skyRef = mix(vec3(0.68, 0.80, 0.88), vec3(0.20, 0.42, 0.66), smoothstep(0.15, 0.95, vUv.y));
+            vec3 col = mix(deepCol, skyRef, fresnel * 0.82);
+
+            // Reflected mountain silhouettes + snow caps shimmering across water
+            float mH = ridgeProfile(ruv.x);
+            float refY = 1.0 - vUv.y;
+            float inMtn = smoothstep(mH + 0.02, mH - 0.01, refY - 0.05);
+            float snowLine = smoothstep(mH * 0.56, mH * 0.78, refY - 0.05);
+            vec3 mtnRefCol = mix(vec3(0.11, 0.18, 0.27), vec3(0.76, 0.84, 0.90), snowLine * 0.85);
+            col = mix(col, mtnRefCol, inMtn * 0.62 * smoothstep(0.0, 0.55, 1.0 - vUv.y));
+
+            // Multi-octave specular sunlit ripples
+            float w = sin(vUv.x * 72.0 + uTime * 2.4) * 0.5 + sin(vUv.y * 105.0 - uTime * 1.8) * 0.5;
+            float sunTrack = exp(-pow((vUv.x - 0.52) * 5.2, 2.0));
+            col += vec3(0.95, 0.92, 0.80) * smoothstep(0.58, 0.98, w) * sunTrack * 0.36;
+            col += vec3(0.32, 0.48, 0.62) * smoothstep(0.62, 1.0, w) * 0.18;
+
+            // Gentle shoreline foam where beach meets lake
+            float foamWave = sin(vUv.x * 46.0 + uTime * 1.4) * 0.008;
+            float foam = smoothstep(0.495 + foamWave, 0.525 + foamWave, vUv.y) * smoothstep(0.56, 0.528, vUv.y);
+            col = mix(col, vec3(0.86, 0.92, 0.95), foam * 0.52);
+
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -431,15 +748,47 @@
     );
     lakeWater.rotation.x = -Math.PI * 0.5;
     lakeWater.position.y = -0.2;
-    const beach = new THREE.Mesh(new THREE.PlaneGeometry(160, 12), new THREE.MeshStandardMaterial({ color: 0x9e9278, roughness: 0.95 }));
+    const beach = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 14),
+      new THREE.MeshStandardMaterial({ color: 0xa49678, roughness: 0.94 }),
+    );
     beach.rotation.x = -Math.PI * 0.5;
-    beach.position.set(0, 0.0, -8);
+    beach.position.set(0, 0.0, -7.8);
     grpLake.add(lakeWater, beach);
-    for (const [lx, lh] of [[-24, 15], [-8, 12], [18, 18], [32, 14]]) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(14, lh, 6), peakMat);
-      m.position.set(lx, lh * 0.45, -36);
-      grpLake.add(m);
+
+    // Multi-ridge snow-capped mountains matching the reflection shader profile
+    const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x26394c, roughness: 0.86 });
+    const midMtnMat = new THREE.MeshStandardMaterial({ color: 0x1b2b3b, roughness: 0.9 });
+    [
+      [-30, 18, -42, 15, farMtnMat], [-12, 15, -39, 13, midMtnMat],
+      [10, 22, -44, 16, farMtnMat], [28, 17, -40, 14, midMtnMat],
+      [-20, 11, -34, 11, midMtnMat], [22, 12, -35, 11, midMtnMat],
+    ].forEach(([lx, lh, lz, lr, mat]) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(lr, lh, 7), mat);
+      m.position.set(lx, lh * 0.45 - 0.5, lz);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(lr * 0.46, lh * 0.45, 7), snowMat);
+      cap.position.set(lx, lh * 0.71 - 0.5, lz);
+      grpLake.add(m, cap);
+    });
+
+    // Shoreline boulders & swaying reeds
+    const boulderMat = new THREE.MeshStandardMaterial({ color: 0x5c5b56, roughness: 0.92 });
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c6e3b, roughness: 0.8, side: THREE.DoubleSide });
+    for (const [bx, bz, bs] of [[-13, -3.4, 0.9], [-6.5, -2.8, 0.65], [7.8, -3.2, 0.85], [14, -4.0, 1.1]]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(bs, 0), boulderMat);
+      rock.scale.set(1.4, 0.68, 1.1);
+      rock.position.set(bx, bs * 0.25, bz);
+      grpLake.add(rock);
     }
+    const lakeReeds = [];
+    for (let i = 0; i < 24; i++) {
+      const reed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9 + (i % 3) * 0.35, 0.04), reedMat);
+      const rx = (i < 12 ? -12 + i * 0.55 : 6.5 + (i - 12) * 0.55);
+      reed.position.set(rx, 0.4, -2.8 - (i % 3) * 0.45);
+      grpLake.add(reed);
+      lakeReeds.push(reed);
+    }
+
     const lakeRiders = riders.clone();
     lakeRiders.position.set(-10, 0.05, -7);
     grpLake.add(lakeRiders);
@@ -465,24 +814,128 @@
     triforce.add(triGlow, tTop, tL, tR);
     grpTriforce.add(triforce);
 
-    // --- 9. Grand Castle Throne Hall ---
-    const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 38), new THREE.MeshStandardMaterial({ color: 0x3b3634, roughness: 0.45, metalness: 0.2 }));
+    // --- 9. Grand Castle Throne Hall (Marble Check, Stained Glass, Chandeliers) ---
+    const hallFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 42),
+      new THREE.MeshStandardMaterial({ map: makeMarbleFloorTextures(), roughness: 0.22, metalness: 0.14 }),
+    );
     hallFloor.rotation.x = -Math.PI * 0.5;
-    const carpet = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 34), new THREE.MeshStandardMaterial({ color: 0x7c1c20, roughness: 0.8 }));
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.05, 36), new THREE.MeshStandardMaterial({ color: 0x7b1820, roughness: 0.78 }));
     carpet.position.set(0, 0.03, -6);
-    grpHall.add(hallFloor, carpet);
-    for (const sx of [-7.5, 7.5]) {
-      for (let i = 0; i < 6; i++) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 14, 12), new THREE.MeshStandardMaterial({ color: 0x4b4642, roughness: 0.72 }));
-        col.position.set(sx, 7, -i * 4.5 + 4);
-        grpHall.add(col);
+    const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd9b258, metalness: 0.85, roughness: 0.24 });
+    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 36), goldTrimMat); trimL.position.set(-1.58, 0.035, -6);
+    const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 36), goldTrimMat); trimR.position.set(1.58, 0.035, -6);
+    grpHall.add(hallFloor, carpet, trimL, trimR);
+
+    // Back wall frame & ribbed gothic columns + overhead arches + crimson-gold banners
+    const hallStoneMat = new THREE.MeshStandardMaterial({ color: 0x46413c, roughness: 0.76 });
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 17), new THREE.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.88 }));
+    backWall.position.set(0, 8.5, -20.6);
+    grpHall.add(backWall);
+
+    const bannerMat = new THREE.MeshStandardMaterial({ color: 0x7c1b22, roughness: 0.82, side: THREE.DoubleSide });
+    const hallFlames = [];
+    for (let i = 0; i < 6; i++) {
+      const z = -i * 4.5 + 4;
+      for (const sx of [-7.8, 7.8]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 14.5, 12), hallStoneMat);
+        col.position.set(sx, 7.25, z);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.8, 1.7), hallStoneMat);
+        plinth.position.set(sx, 0.4, z);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.6), hallStoneMat);
+        cap.position.set(sx, 14.3, z);
+        grpHall.add(col, plinth, cap);
+
+        // Crimson-gold royal banner on inner face of alternating pillars
+        if (i % 2 === 1) {
+          const b = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 4.2), bannerMat);
+          b.position.set(sx + (sx < 0 ? 0.72 : -0.72), 9.2, z);
+          b.rotation.y = sx < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          const bRod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 1.28), goldTrimMat);
+          bRod.position.set(sx + (sx < 0 ? 0.72 : -0.72), 11.35, z);
+          grpHall.add(b, bRod);
+        }
+
+        // Wall torch brazier
+        if (i % 2 === 0) {
+          const tx = sx + (sx < 0 ? 0.78 : -0.78);
+          const bowl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.36, 8), goldTrimMat);
+          bowl.rotation.x = Math.PI; bowl.position.set(tx, 4.4, z);
+          const flame = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.75, 1.05),
+            new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffb347, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+          );
+          flame.position.set(tx, 4.88, z);
+          grpHall.add(bowl, flame);
+          hallFlames.push({ mesh: flame, base: 4.88, phase: i * 1.7 + (sx > 0 ? 2 : 0) });
+        }
       }
+      // Ribbed gothic arch spanning across the nave
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(7.8, 0.28, 8, 28, Math.PI), hallStoneMat);
+      arch.position.set(0, 12.2, z);
+      grpHall.add(arch);
     }
-    for (const wx of [-4.2, 0, 4.2]) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 12), new THREE.MeshBasicMaterial({ color: 0xe6eff6 }));
-      win.position.set(wx, 6.8, -20);
+
+    // Cathedral stained-glass lancet windows (center Triforce + flanking amber/sapphire)
+    const sgSideTex = makeStainedGlassTexture(0);
+    const sgCenterTex = makeStainedGlassTexture(1);
+    for (const [wx, tex, wScale] of [[-4.8, sgSideTex, 2.8], [0, sgCenterTex, 3.6], [4.8, sgSideTex, 2.8]]) {
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(wScale, 12.8),
+        new THREE.MeshBasicMaterial({ map: tex }),
+      );
+      win.position.set(wx, 7.6, -20.1);
       grpHall.add(win);
+
+      // Diagonal tinted stained-glass light shaft streaming onto the marble floor
+      const shaft = new THREE.Mesh(
+        new THREE.PlaneGeometry(wScale * 1.15, 17),
+        new THREE.MeshBasicMaterial({
+          color: wx === 0 ? 0xffdf88 : 0x8cb8e8,
+          transparent: true, opacity: wx === 0 ? 0.14 : 0.09,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        }),
+      );
+      shaft.position.set(wx * 0.72, 4.2, -13.5);
+      shaft.rotation.x = -0.78;
+      grpHall.add(shaft);
     }
+
+    // Hanging golden chandeliers with flickering warm candle flames
+    const hallChandeliers = [];
+    for (const cz of [0.5, -6.5, -13.5]) {
+      const ch = new THREE.Group();
+      ch.position.set(0, 9.8, cz);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.2, 6), goldTrimMat);
+      chain.position.y = 2.6;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.10, 8, 24), goldTrimMat);
+      ring.rotation.x = Math.PI * 0.5;
+      const hub = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), goldTrimMat);
+      ch.add(chain, ring, hub);
+
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const cx = Math.cos(a) * 1.55, czOff = Math.sin(a) * 1.55;
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 5), goldTrimMat);
+        spoke.position.set(cx * 0.5, 0, czOff * 0.5);
+        spoke.rotation.z = Math.PI * 0.5; spoke.rotation.y = -a;
+        const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.7 }));
+        candle.position.set(cx, 0.24, czOff);
+        const cFlame = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.34, 0.46),
+          new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffd27a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
+        );
+        cFlame.position.set(cx, 0.56, czOff);
+        ch.add(spoke, candle, cFlame);
+        hallFlames.push({ mesh: cFlame, base: 0.56, phase: k * 0.9 + cz });
+      }
+      const chLight = new THREE.PointLight(0xffb85c, 24, 20);
+      chLight.position.y = -0.5;
+      ch.add(chLight);
+      grpHall.add(ch);
+      hallChandeliers.push({ grp: ch, light: chLight, phase: cz });
+    }
+
     const hallCrest = triforce.clone();
     hallCrest.scale.setScalar(0.55);
     hallCrest.position.set(0, 6.4, -18.5);
@@ -714,7 +1167,9 @@
         grpForest.visible = true;
         skyUniforms.uTop.value.setHex(0x0c1a10); skyUniforms.uMid.value.setHex(0x243b24); skyUniforms.uBot.value.setHex(0x1a2818);
         scene.fog.color.setHex(0x182618); scene.fog.density = 0.036;
+        forestRayUniforms.uTime.value = t;
         spirits.children.forEach((sp, i) => { sp.position.y = Math.abs(Math.sin(t * 2.2 + i)) * 0.25; });
+        forestRays.forEach((r, i) => { r.rotation.z = -0.34 + Math.sin(t * 0.4 + i) * 0.025; });
         camera.position.set(-2 + p * 4.5, 2.4, 6.5 - p * 3.8);
         camera.lookAt(0, 2.2, -9);
       } else if (s.id === 4) {
@@ -733,6 +1188,9 @@
         skyUniforms.uTop.value.setHex(0x285685); skyUniforms.uMid.value.setHex(0x7ca2be); skyUniforms.uBot.value.setHex(0xcbd8df);
         scene.fog.color.setHex(0x88a8bc); scene.fog.density = 0.011;
         lakeRiders.position.x = -12 + p * 22;
+        lakeRiders.position.y = 0.05 + Math.abs(Math.sin(t * 9.5)) * 0.14;
+        lakeRiders.rotation.z = Math.sin(t * 9.5) * 0.03;
+        lakeReeds.forEach((rd, i) => { rd.rotation.z = Math.sin(t * 2.1 + i * 0.7) * 0.12; });
         camera.position.set(-2 + p * 4, 2.6, 12.5);
         camera.lookAt(lakeRiders.position.x * 0.4, 1.8, -12);
       } else if (s.id === 8) {
@@ -747,6 +1205,14 @@
         grpHall.visible = true;
         skyUniforms.uTop.value.setHex(0x1c1a18); skyUniforms.uMid.value.setHex(0x3a342e); skyUniforms.uBot.value.setHex(0x161412);
         scene.fog.color.setHex(0x282420); scene.fog.density = 0.022;
+        hallFlames.forEach((f) => {
+          const fl = 0.85 + Math.sin(t * 14.0 + f.phase) * 0.15 + Math.cos(t * 23.0 + f.phase) * 0.08;
+          f.mesh.scale.set(fl, 0.9 + fl * 0.25, 1);
+        });
+        hallChandeliers.forEach((c) => {
+          c.grp.rotation.z = Math.sin(t * 0.65 + c.phase) * 0.015;
+          c.light.intensity = 22 + Math.sin(t * 11.0 + c.phase) * 3.5;
+        });
         camera.position.set(0, 3.6, 10 - p * 6);
         camera.lookAt(0, 3.8, -18);
       } else if (s.id === 10) {

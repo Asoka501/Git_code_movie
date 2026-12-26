@@ -3,114 +3,135 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>星屑ブロウル 〜虚空の使者〜 (Full 5:47) | Git_code_movie</title>
+  <title>星屑ブロウル 〜虚空の使者〜 | Full-Screen Code Cinema</title>
   <style>
-    :root { --bg: #080412; --card: #140c26; --accent: #f0a8ff; --gold: #ffe08a; --text: #f4f2fa; }
+    :root { --gold: #ffe08a; --accent: #d875ff; --text: #f6f4ff; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; font-family: system-ui, -apple-system, "Noto Sans CJK JP", sans-serif;
-      background: radial-gradient(circle at 50% 0%, #241046 0%, var(--bg) 62%);
-      color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-      padding: 20px 14px 40px;
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #05020a; color: var(--text);
+      font-family: system-ui, -apple-system, "Noto Sans CJK JP", sans-serif;
     }
-    header { text-align: center; max-width: 960px; margin-bottom: 14px; }
-    h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 3.6vw, 2.2rem); color: var(--gold); letter-spacing: 0.04em; }
-    p.sub { margin: 0; opacity: 0.85; font-size: 0.92rem; }
-    .player-wrap {
-      width: 100%; max-width: 1120px; aspect-ratio: 16 / 9;
-      border-radius: 14px; overflow: hidden; border: 1px solid rgba(240,168,255,0.3);
-      box-shadow: 0 24px 64px rgba(0,0,0,0.68); background: #000;
+    #stage, #hud {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
     }
-    iframe { width: 100%; height: 100%; border: 0; display: block; }
-    .controls {
-      width: 100%; max-width: 1120px; margin-top: 12px; padding: 12px 14px;
-      border-radius: 12px; background: rgba(20,12,38,0.88); border: 1px solid rgba(255,255,255,0.12);
-      display: flex; flex-direction: column; gap: 10px;
+    #stage canvas, #hud {
+      width: 100%; height: 100%; display: block;
     }
-    .bar-row { display: flex; align-items: center; gap: 12px; }
+    #hud { pointer-events: none; }
+    /* Minimal floating cinema controls */
+    #chrome {
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+      width: min(1060px, calc(100vw - 20px));
+      padding: 8px 12px; border-radius: 12px;
+      background: rgba(8, 5, 18, 0.62); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.14);
+      display: flex; flex-direction: column; gap: 6px;
+      opacity: 0.28; transition: opacity 0.25s ease; z-index: 20;
+    }
+    #chrome:hover, #chrome.pinned { opacity: 0.96; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
     button {
       cursor: pointer; border: 0; border-radius: 999px; font-weight: 600;
-      padding: 7px 14px; font-size: 0.86rem; background: linear-gradient(135deg, #b85cff, #ff8f5c); color: #fff;
+      padding: 6px 12px; font-size: 0.8rem; white-space: nowrap;
+      background: linear-gradient(135deg, #b85cff, #ff8f5c); color: #fff;
     }
     button.chip {
-      background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.14);
-      padding: 5px 10px; font-size: 0.78rem;
+      background: rgba(255,255,255,0.10); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.16); padding: 4px 9px; font-size: 0.72rem;
     }
-    button.chip:hover { background: rgba(240,168,255,0.22); }
-    input[type="range"] { flex: 1; accent-color: #d875ff; }
-    .time { font-variant-numeric: tabular-nums; font-size: 0.86rem; opacity: 0.9; min-width: 96px; text-align: right; }
-    .scenes { display: flex; flex-wrap: wrap; gap: 6px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
-    a.btn {
-      text-decoration: none; padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: 0.88rem;
-      background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.16);
-    }
+    button.chip:hover { background: rgba(216,117,255,0.32); }
+    button.chip.active { background: rgba(255,224,138,0.28); border-color: var(--gold); color: var(--gold); }
+    input[type="range"] { flex: 1; accent-color: #d875ff; cursor: pointer; }
+    .time { font-variant-numeric: tabular-nums; font-size: 0.78rem; min-width: 82px; text-align: right; opacity: 0.92; }
+    .scenes { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .scenes::-webkit-scrollbar { display: none; }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <header>
-    <h1>星屑ブロウル 〜虚空の使者〜（フル尺 5分47秒 / 全67セリフ）</h1>
-    <p class="sub">100% Pure Code 3D Toon Cinema — Three.js WebGL + UnrealBloom + dialogue_master.json (347.0s)</p>
-  </header>
+  <div id="stage"></div>
+  <canvas id="hud"></canvas>
 
-  <div class="player-wrap">
-    <iframe id="player" src="./v2/threejs_proto/index.html" allow="fullscreen" title="Stardust Brawl 3D WebGL Cinema"></iframe>
-  </div>
-
-  <div class="controls">
-    <div class="bar-row">
+  <div id="chrome" class="pinned">
+    <div class="row">
       <button id="playBtn">一時停止</button>
       <button id="audioBtn" class="chip">🔇 音をONにする</button>
       <input id="seek" type="range" min="0" max="347" step="0.1" value="0" />
       <span id="timeLabel" class="time">0:00 / 5:47</span>
+      <button id="fsBtn" class="chip">全画面</button>
     </div>
     <div id="sceneBtns" class="scenes"></div>
   </div>
 
-  <div class="actions">
-    <a class="btn" href="./v2/threejs_proto/index.html">フル画面で開く</a>
-    <a class="btn" href="https://github.com/Asoka501/Git_code_movie">GitHub リポジトリ</a>
-    <a class="btn" href="./v2/DESIGN.md">v2 設計書</a>
-  </div>
-
+  <script type="module">
+    window.__DATA_URL = './v2/dialogue_master.json';
+  </script>
+  <script type="module" src="./v2/threejs_proto/src/scene.js"></script>
   <script>
     const SCENES = [
       [1, 'イントロ', 0], [2, '星屑闘技場', 24], [3, '虚空の種', 64], [4, '爆発', 100], [5, '廃墟', 114],
       [6, '旅路', 145], [7, '空中要塞', 187], [8, '玉座', 243], [9, '星屑ブレイク', 287], [10, 'エピローグ', 325],
     ];
     const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const iframe = document.getElementById('player');
+    const chrome = document.getElementById('chrome');
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');
+    const fsBtn = document.getElementById('fsBtn');
     const seek = document.getElementById('seek');
     const timeLabel = document.getElementById('timeLabel');
     const sceneBtns = document.getElementById('sceneBtns');
 
+    let fadeTimer = null;
+    const wakeChrome = () => {
+      chrome.classList.add('pinned');
+      clearTimeout(fadeTimer);
+      fadeTimer = setTimeout(() => chrome.classList.remove('pinned'), 3200);
+    };
+    window.addEventListener('pointermove', wakeChrome);
+    wakeChrome();
+
+    const chips = [];
     SCENES.forEach(([id, label, sec]) => {
       const b = document.createElement('button');
       b.className = 'chip';
-      b.textContent = `${id}. ${label}`;
-      b.onclick = () => iframe.contentWindow?.__seek?.(sec);
+      b.textContent = `${id}.${label}`;
+      b.onclick = () => { window.__seek?.(sec); wakeChrome(); };
       sceneBtns.appendChild(b);
+      chips.push({ id, b });
     });
 
     let playing = true;
-    audioBtn.onclick = () => {
-      const on = iframe.contentWindow?.__toggleAudio?.();
-      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音をONにする';
-    };
     playBtn.onclick = () => {
       playing = !playing;
-      iframe.contentWindow?.__setPlaying?.(playing);
+      window.__setPlaying?.(playing);
       playBtn.textContent = playing ? '一時停止' : '再生';
+      wakeChrome();
     };
-    seek.oninput = () => iframe.contentWindow?.__seek?.(Number(seek.value));
+    audioBtn.onclick = () => {
+      const on = window.__toggleAudio?.();
+      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音をONにする';
+      wakeChrome();
+    };
+    fsBtn.onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+    seek.oninput = () => window.__seek?.(Number(seek.value));
     setInterval(() => {
-      const st = iframe.contentWindow?.__getState?.();
+      const st = window.__getState?.();
       if (!st) return;
       seek.value = st.curTime.toFixed(1);
       timeLabel.textContent = `${fmt(st.curTime)} / ${fmt(st.duration)}`;
-    }, 200);
+      chips.forEach((c) => c.b.classList.toggle('active', c.id === st.scene.id));
+    }, 180);
   </script>
 </body>
 </html>

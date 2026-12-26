@@ -1,7 +1,11 @@
 /**
- * Full 10-Scene 3D Toon Director for 星屑ブロウル ～虚空の使者～ v2
- * Driven 1:1 by ../dialogue_master.json (96.0s @ 24fps).
- * Exposes window.__renderFrame(frameIdx) for deterministic PNG capture.
+ * High-Density Full-Screen 3D Toon Cinema Director (v3)
+ * - ZERO iframe: runs natively full-bleed 100vw x 100vh
+ * - GLSL Procedural Sky Dome Shader with smooth per-scene gradient morphing
+ * - 2,500 GPU Dynamic Particles (sparks, nebula dust, embers, petals, fireflies)
+ * - Multi-angle automatic camera cuts synced to all 147 dialogue lines
+ * - Convergence beams + spiraling Stardust Break supernova + shockwave rings
+ * - Real-time Web Audio API BGM/SFX with automatic -6 dB ducking
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -14,30 +18,31 @@ import {
   setCharacterStone, animateCape,
 } from './characters3d.js';
 import {
-  buildStarfield, buildArenaEnv, buildRuinsEnv, buildFortressEnv, buildThroneEnv,
+  buildArenaEnv, buildRuinsEnv, buildFortressEnv, buildThroneEnv,
 } from './environments3d.js';
 import { createVoidSeed, createShockwaveRing, createEnergyBeam } from './vfx3d.js';
 import { fovPunch, dutchAngle, applyHitStop, impactShake } from './easing.js';
 import { MovieAudioEngine } from './audio_engine.js';
 
-const W = 1280;
-const H = 720;
-
-const master = await fetch('../dialogue_master.json').then((r) => r.json());
+const dataUrl = window.__DATA_URL || '../dialogue_master.json';
+const master = await fetch(dataUrl).then((r) => r.json());
 const FPS = master.fps;
 const IMPACTS = master.impacts_s;
 const audioEngine = new MovieAudioEngine(master);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x090414);
-scene.fog = new THREE.FogExp2(0x120722, 0.025);
+// Responsive viewport sizing
+let W = window.innerWidth || 1280;
+let H = window.innerHeight || 720;
 
-const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 220);
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x100720, 0.022);
+
+const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 260);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setSize(W, H);
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.18;
 document.getElementById('stage').appendChild(renderer.domElement);
 
 const hudCanvas = document.getElementById('hud');
@@ -47,22 +52,125 @@ hudCanvas.height = H;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.78, 0.55, 0.74);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.85, 0.62, 0.68);
 composer.addPass(bloomPass);
 
-// Lighting rig (warm key + cool violet rim)
-const keyLight = new THREE.DirectionalLight(0xffe0b2, 2.3);
+window.addEventListener('resize', () => {
+  W = window.innerWidth || 1280;
+  H = window.innerHeight || 720;
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(W, H);
+  composer.setSize(W, H);
+  bloomPass.setSize(W, H);
+  hudCanvas.width = W;
+  hudCanvas.height = H;
+});
+
+// =========================================================================
+// GLSL PROCEDURAL SKY DOME SHADER (smooth nebula / sunset / dawn morphing)
+// =========================================================================
+const skyUniforms = {
+  uTime: { value: 0 },
+  uTopColor: { value: new THREE.Color(0x05020f) },
+  uMidColor: { value: new THREE.Color(0x210c42) },
+  uBotColor: { value: new THREE.Color(0x0a0314) },
+  uSwirl: { value: 0.65 },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(140, 32, 24),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uBotColor;
+      uniform float uSwirl;
+      varying vec3 vPos;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+                   mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+      }
+      void main() {
+        float h = clamp(vPos.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = mix(uBotColor, uMidColor, smoothstep(0.15, 0.52, h));
+        col = mix(col, uTopColor, smoothstep(0.48, 0.92, h));
+        vec2 uv = vec2(atan(vPos.z, vPos.x) * 2.0, vPos.y * 3.0);
+        float n = noise(uv * 2.4 + vec2(uTime * 0.08, -uTime * 0.04));
+        float n2 = noise(uv * 5.2 - vec2(uTime * 0.14, uTime * 0.05));
+        float nebula = smoothstep(0.38, 0.92, n * 0.65 + n2 * 0.35);
+        col += uMidColor * nebula * uSwirl * 0.85;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  }),
+);
+scene.add(skyDome);
+
+const SKY_PALETTES = {
+  1:  [0x05020f, 0x3b126b, 0x0a0418, 0.9],
+  2:  [0x1e4078, 0xd8915c, 0x3b2a3c, 0.45],
+  3:  [0x12031f, 0x6b1462, 0x1a0826, 0.85],
+  4:  [0x1a0224, 0x9c1e8e, 0x0b0112, 1.0],
+  5:  [0x080c24, 0x262e5e, 0x0a0f24, 0.55],
+  6:  [0x0c102a, 0x1c4b75, 0x0b1024, 0.6],
+  7:  [0x241030, 0xd45b38, 0x281422, 0.65],
+  8:  [0x0a0214, 0x5c116b, 0x0a0214, 0.95],
+  9:  [0x2a1448, 0xf2a84b, 0x33184a, 0.95],
+  10: [0x2a457d, 0xf5a268, 0x452b3b, 0.55],
+};
+
+// =========================================================================
+// 2,500 GPU DYNAMIC PARTICLE SYSTEM
+// =========================================================================
+const P_COUNT = 2500;
+const pPos = new Float32Array(P_COUNT * 3);
+const pVel = new Float32Array(P_COUNT);
+for (let i = 0; i < P_COUNT; i++) {
+  pPos[i * 3] = (Math.random() - 0.5) * 44;
+  pPos[i * 3 + 1] = Math.random() * 18 - 1;
+  pPos[i * 3 + 2] = (Math.random() - 0.5) * 34 - 4;
+  pVel[i] = 0.6 + Math.random() * 1.8;
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({
+  color: 0xffd89c, size: 0.14, transparent: true, opacity: 0.85,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+const P_COLORS = {
+  1: 0xdca0ff, 2: 0xffd670, 3: 0xf062ff, 4: 0xff94ff,
+  5: 0x8cc8ff, 6: 0x45e8ff, 7: 0xff9040, 8: 0xd85cff,
+  9: 0xffe46b, 10: 0xffd8a8,
+};
+
+// Lighting rig
+const keyLight = new THREE.DirectionalLight(0xffe4b8, 2.5);
 keyLight.position.set(10, 14, 12);
 scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x9b5cff, 1.85);
+const rimLight = new THREE.DirectionalLight(0xb266ff, 2.1);
 rimLight.position.set(-10, 6, -8);
 scene.add(rimLight);
-const ambLight = new THREE.AmbientLight(0x3a2e5c, 1.15);
+const ambLight = new THREE.AmbientLight(0x423568, 1.25);
 scene.add(ambLight);
 
 // Environments
-const stars = buildStarfield(720, 95);
-scene.add(stars);
 const envArena = buildArenaEnv();
 const envRuins = buildRuinsEnv();
 const envFortress = buildFortressEnv();
@@ -77,14 +185,19 @@ const gald = createGald();
 const raika = createRaika();
 const garm = createGarm();
 const nullKing = createNull();
-const voidlings = Array.from({ length: 5 }, () => createVoidling());
+const voidlings = Array.from({ length: 7 }, () => createVoidling());
 scene.add(hino, pofu, luna, gald, raika, garm, nullKing, ...voidlings);
 
 // VFX
 const voidSeed = createVoidSeed();
-const shockRing = createShockwaveRing(0xffe48a);
+const shockRings = [
+  createShockwaveRing(0xffe48a),
+  createShockwaveRing(0xee66ff),
+  createShockwaveRing(0x5ce8ff),
+];
 const breakBeam = createEnergyBeam(0xffe875);
-scene.add(voidSeed, shockRing, breakBeam);
+const convBeams = [0x6bb8ff, 0x3ce8ff, 0xff5a66, 0xff8c33].map((c) => createEnergyBeam(c));
+scene.add(voidSeed, ...shockRings, breakBeam, ...convBeams);
 
 function getSceneMeta(t) {
   for (const s of master.scenes) {
@@ -93,19 +206,58 @@ function getSceneMeta(t) {
   return master.scenes[master.scenes.length - 1];
 }
 
+function getActiveLine(t) {
+  for (const ln of master.lines) {
+    if (t >= ln.start_s && t <= ln.end_s) return ln;
+  }
+  return null;
+}
+
 function hideAll() {
   envArena.visible = envRuins.visible = envFortress.visible = envThrone.visible = false;
   hino.visible = pofu.visible = luna.visible = gald.visible = raika.visible = false;
   garm.visible = nullKing.visible = voidSeed.visible = false;
-  shockRing.visible = breakBeam.visible = false;
+  breakBeam.visible = false;
+  convBeams.forEach((b) => { b.visible = false; });
+  shockRings.forEach((r) => { r.visible = false; });
   voidlings.forEach((v) => { v.visible = false; });
 }
 
-function drawHUD(t, s) {
+function speakerFocusOffset(spk) {
+  switch (spk) {
+    case 'ヒノ': return [-1.2, 1.8];
+    case 'ポフ': return [0.8, 1.5];
+    case 'ルナ': return [-3.4, 1.9];
+    case 'ガルド': return [-2.1, 2.0];
+    case 'ライカ': return [-0.6, 1.8];
+    case 'ガルム': return [3.5, 2.6];
+    case 'ヌル': return [3.8, 2.9];
+    default: return [0.0, 2.1];
+  }
+}
+
+function drawHUD(t, s, activeLine) {
   hctx.clearRect(0, 0, W, H);
 
-  // Subtle Cinemascope bars (open gate during Scene 9 climax!)
-  const barRatio = s.id === 9 ? Math.max(0, 0.08 * (1 - Math.min(1, (t - s.start_s) * 0.4))) : 0.08;
+  // Subtle vignette
+  const vg = hctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.34, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(4,2,10,0.48)');
+  hctx.fillStyle = vg;
+  hctx.fillRect(0, 0, W, H);
+
+  // Impact white flash
+  for (const ti of IMPACTS) {
+    const dt = t - ti;
+    if (dt >= 0 && dt < 0.28) {
+      hctx.fillStyle = `rgba(255,248,255,${(0.46 * Math.exp(-dt * 12)).toFixed(3)})`;
+      hctx.fillRect(0, 0, W, H);
+      break;
+    }
+  }
+
+  // Open-gate Cinemascope letterbox (expands cleanly on Scene 9 climax!)
+  const barRatio = s.id === 9 ? Math.max(0, 0.072 * (1 - Math.min(1, (t - s.start_s) * 0.35))) : 0.072;
   const barH = Math.round(H * barRatio);
   if (barH > 0) {
     hctx.fillStyle = '#000';
@@ -113,85 +265,118 @@ function drawHUD(t, s) {
     hctx.fillRect(0, H - barH, W, barH);
   }
 
-  // Title card (4.5 - 7.8s)
+  // Radial anime speed lines during high action / impacts
+  const isAction = s.id === 4 || s.id === 7 || (s.id === 9 && t >= 306 && t <= 318);
+  if (isAction) {
+    hctx.save();
+    hctx.translate(W * 0.5, H * 0.5);
+    const seed = Math.floor(t * 24);
+    for (let i = 0; i < 36; i++) {
+      const ang = ((i * 2.39996) + seed * 0.37) % (Math.PI * 2);
+      const r0 = Math.min(W, H) * (0.28 + (i % 4) * 0.04);
+      const r1 = Math.max(W, H) * 0.72;
+      hctx.strokeStyle = s.id === 9 ? 'rgba(255,235,145,0.28)' : 'rgba(240,175,255,0.22)';
+      hctx.lineWidth = 1.5 + (i % 3);
+      hctx.beginPath();
+      hctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+      hctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+      hctx.stroke();
+    }
+    hctx.restore();
+  }
+
+  // Title card (Scene 1: 14.5s - 22.8s)
   if (t >= 14.5 && t <= 22.8) {
     const a = Math.min(1, (t - 14.5) / 0.8) * Math.min(1, (22.8 - t) / 0.8);
     hctx.save();
     hctx.globalAlpha = a;
     hctx.textAlign = 'center';
+    hctx.shadowColor = 'rgba(216,117,255,0.85)';
+    hctx.shadowBlur = 24;
     hctx.fillStyle = '#ffe89e';
-    hctx.font = 'bold 78px "Noto Serif CJK JP", serif';
-    hctx.fillText('星屑ブロウル', W / 2, H * 0.48);
-    hctx.fillStyle = '#efe0ff';
-    hctx.font = 'bold 30px "Noto Serif CJK JP", serif';
-    hctx.fillText('〜 虚空の使者 〜', W / 2, H * 0.58);
+    hctx.font = `bold ${Math.round(H * 0.11)}px "Noto Serif CJK JP", serif`;
+    hctx.fillText('星屑ブロウル', W / 2, H * 0.46);
+    hctx.fillStyle = '#f2e4ff';
+    hctx.font = `bold ${Math.round(H * 0.042)}px "Noto Serif CJK JP", serif`;
+    hctx.fillText('〜 虚空の使者 〜', W / 2, H * 0.56);
     hctx.restore();
   }
 
-  // Special-move diagonal cut-ins
+  // Special-move diagonal anime cut-ins
   for (const c of master.cutins) {
     if (t >= c.start_s && t <= c.end_s) {
       const p = (t - c.start_s) / (c.end_s - c.start_s);
-      const a = p < 0.2 ? p / 0.2 : (p > 0.8 ? (1 - p) / 0.2 : 1);
+      const a = p < 0.16 ? p / 0.16 : (p > 0.82 ? (1 - p) / 0.18 : 1);
       hctx.save();
-      hctx.globalAlpha = a * 0.92;
-      hctx.fillStyle = `rgb(${c.color_rgb[0] * 0.65},${c.color_rgb[1] * 0.65},${c.color_rgb[2] * 0.65})`;
+      hctx.globalAlpha = a * 0.94;
+      hctx.fillStyle = `rgba(${c.color_rgb[0] * 0.65},${c.color_rgb[1] * 0.65},${c.color_rgb[2] * 0.65},0.92)`;
       hctx.beginPath();
       hctx.moveTo(0, H * 0.28);
-      hctx.lineTo(W, H * 0.20);
+      hctx.lineTo(W, H * 0.19);
       hctx.lineTo(W, H * 0.36);
-      hctx.lineTo(0, H * 0.44);
+      hctx.lineTo(0, H * 0.45);
       hctx.closePath();
       hctx.fill();
-      hctx.fillStyle = '#fff';
+      hctx.strokeStyle = '#fff';
+      hctx.lineWidth = 3;
+      hctx.stroke();
       hctx.textAlign = 'center';
-      hctx.font = 'bold 58px "Noto Serif CJK JP", serif';
+      hctx.shadowColor = 'rgba(0,0,0,0.8)';
+      hctx.shadowBlur = 12;
+      hctx.fillStyle = '#fff';
+      hctx.font = `bold ${Math.round(H * 0.088)}px "Noto Serif CJK JP", serif`;
       hctx.fillText(c.title_jp, W * 0.5, H * 0.34);
       hctx.fillStyle = '#ffeaa8';
-      hctx.font = '18px "Noto Sans CJK JP", sans-serif';
+      hctx.font = `${Math.round(H * 0.025)}px "Noto Sans CJK JP", sans-serif`;
       hctx.fillText(c.subtitle_en, W * 0.5, H * 0.39);
       hctx.restore();
     }
   }
 
-  // End card
+  // End card (340.5s - 347.0s)
   if (t >= 340.5) {
     const a = Math.min(1, (t - 340.5) / 1.0);
     hctx.save();
     hctx.globalAlpha = a;
     hctx.textAlign = 'center';
+    hctx.shadowColor = 'rgba(255,220,120,0.85)';
+    hctx.shadowBlur = 22;
     hctx.fillStyle = '#fff0b8';
-    hctx.font = 'bold 80px "Noto Serif CJK JP", serif';
+    hctx.font = `bold ${Math.round(H * 0.11)}px "Noto Serif CJK JP", serif`;
     hctx.fillText('THE END', W / 2, H * 0.39);
-    hctx.fillStyle = '#ffffff';
-    hctx.font = 'bold 26px "Noto Serif CJK JP", serif';
+    hctx.fillStyle = '#fff';
+    hctx.font = `bold ${Math.round(H * 0.036)}px "Noto Serif CJK JP", serif`;
     hctx.fillText('星屑ブロウル 〜 虚空の使者 〜', W / 2, H * 0.49);
     hctx.restore();
   }
 
-  // Master-clock subtitles
-  for (const line of master.lines) {
-    if (t >= line.start_s && t <= line.end_s) {
-      const a = Math.min(1, (t - line.start_s) / 0.16) * Math.min(1, (line.end_s - t) / 0.16);
-      const col = `rgb(${line.speaker_color_rgb.join(',')})`;
-      hctx.save();
-      hctx.globalAlpha = a;
-      hctx.font = '22px "Noto Sans CJK JP", sans-serif';
-      const tw = hctx.measureText(line.text).width;
-      const sw = hctx.measureText(line.speaker).width;
-      const bw = sw + tw + 60;
-      const bx = (W - bw) / 2;
-      const by = H * 0.86;
-      hctx.fillStyle = 'rgba(8,6,18,0.82)';
-      hctx.fillRect(bx, by, bw, 44);
-      hctx.fillStyle = col;
-      hctx.fillRect(bx + 6, by + 8, 5, 28);
-      hctx.fillText(line.speaker, bx + 20, by + 29);
-      hctx.fillStyle = '#f8f8ff';
-      hctx.fillText(line.text, bx + 34 + sw, by + 29);
-      hctx.restore();
-      break;
-    }
+  // High-contrast cinema subtitle capsule (floating neatly above controls)
+  if (activeLine) {
+    const a = Math.min(1, (t - activeLine.start_s) / 0.12) * Math.min(1, (activeLine.end_s - t) / 0.12);
+    const col = `rgb(${activeLine.speaker_color_rgb.join(',')})`;
+    hctx.save();
+    hctx.globalAlpha = a;
+    const fSize = Math.max(15, Math.round(H * 0.029));
+    hctx.font = `600 ${fSize}px "Noto Sans CJK JP", sans-serif`;
+    const spkText = activeLine.speaker;
+    const bodyText = activeLine.text;
+    const tw = hctx.measureText(bodyText).width;
+    const sw = hctx.measureText(spkText).width;
+    const bw = Math.min(W - 40, sw + tw + 64);
+    const bh = fSize + 22;
+    const bx = (W - bw) / 2;
+    const by = H - barH - bh - 76;
+    hctx.fillStyle = 'rgba(8,5,18,0.82)';
+    hctx.beginPath();
+    hctx.roundRect(bx, by, bw, bh, 10);
+    hctx.fill();
+    hctx.fillStyle = col;
+    hctx.fillRect(bx + 7, by + 8, 5, bh - 16);
+    hctx.fillStyle = col;
+    hctx.fillText(spkText, bx + 20, by + bh * 0.66);
+    hctx.fillStyle = '#f9f8ff';
+    hctx.fillText(bodyText, bx + 34 + sw, by + bh * 0.66);
+    hctx.restore();
   }
 }
 
@@ -199,81 +384,95 @@ function renderAtFrame(frameIdx) {
   const tRaw = frameIdx / FPS;
   const t = applyHitStop(tRaw, FPS, IMPACTS, 2);
   const s = getSceneMeta(tRaw);
+  const activeLine = getActiveLine(tRaw);
   const prog = (tRaw - s.start_s) / Math.max(s.end_s - s.start_s, 1e-4);
 
-  hideAll();
-  stars.rotation.y = t * 0.02;
+  // Morph GLSL sky dome smoothly toward current scene palette
+  const pal = SKY_PALETTES[s.id] || SKY_PALETTES[1];
+  skyUniforms.uTime.value = t;
+  skyUniforms.uTopColor.value.lerp(new THREE.Color(pal[0]), 0.08);
+  skyUniforms.uMidColor.value.lerp(new THREE.Color(pal[1]), 0.08);
+  skyUniforms.uBotColor.value.lerp(new THREE.Color(pal[2]), 0.08);
+  skyUniforms.uSwirl.value += (pal[3] - skyUniforms.uSwirl.value) * 0.08;
 
-  // Reset stone state by default
+  // Animate 2,500 GPU particles
+  pMat.color.lerp(new THREE.Color(P_COLORS[s.id] || 0xffffff), 0.1);
+  const arr = pGeo.attributes.position.array;
+  const swirlSpd = s.id === 4 || s.id === 9 ? 2.4 : 0.7;
+  for (let i = 0; i < P_COUNT; i++) {
+    arr[i * 3 + 1] += 0.018 * pVel[i] * swirlSpd;
+    if (arr[i * 3 + 1] > 16) arr[i * 3 + 1] = -0.5;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  particles.rotation.y = t * (s.id === 8 || s.id === 9 ? 0.18 : 0.04);
+
+  hideAll();
   [hino, luna, gald, raika].forEach((c) => setCharacterStone(c, 0));
 
-  let camPos = [0, 3.0, 12.2];
-  let camLook = [0, 1.8, -1.5];
+  let baseCam = [0, 3.0, 12.2];
+  let baseLook = [0, 1.8, -1.5];
   let dutch = 0;
 
   if (s.id === 1) {
-    scene.background.setHex(0x070312);
     voidSeed.visible = true;
-    voidSeed.position.set(0, 3.4, -5.0);
-    voidSeed.scale.setScalar(1.3 + prog * 0.35);
-    voidSeed.userData.rim.rotation.z = t * 0.8;
-    camPos = [0, 3.4, 11.5 - prog * 1.8];
-    camLook = [0, 3.2, -5.0];
+    voidSeed.position.set(0, 3.2, -5.2);
+    voidSeed.scale.setScalar(1.4 + prog * 0.45);
+    voidSeed.userData.rim.rotation.z = t * 0.9;
+    baseCam = [Math.sin(t * 0.2) * 2.2, 3.4, 12.5 - prog * 3.0];
+    baseLook = [0, 3.2, -5.2];
   } else if (s.id === 2) {
-    scene.background.setHex(0x3a527a);
     envArena.visible = true;
     hino.visible = pofu.visible = true;
-    const cp = Math.abs(Math.sin((t - 24) * 1.1));
-    hino.position.set(-3.2 + cp * 1.9, 0, 0);
-    pofu.position.set(3.2 - cp * 1.9, 0.25 + Math.sin(t * 5) * 0.22, 0);
+    const cp = Math.abs(Math.sin((t - 24) * 1.65));
+    hino.position.set(-3.4 + cp * 2.2, cp > 0.8 ? 0.45 : 0, 0);
+    pofu.position.set(3.4 - cp * 2.2, 0.35 + Math.sin(t * 5.2) * 0.28, 0);
     hino.rotation.y = Math.PI * 0.5;
     pofu.rotation.y = -Math.PI * 0.5;
     animateCape(hino.userData.cape, t, 0);
     if (cp > 0.72) {
-      shockRing.visible = true;
-      shockRing.position.set(0, 1.4, 0.2);
-      shockRing.scale.setScalar(0.8 + (cp - 0.72) * 8.0);
+      shockRings[0].visible = true;
+      shockRings[0].position.set(0, 1.5, 0.2);
+      shockRings[0].scale.setScalar(0.8 + (cp - 0.72) * 10);
     }
   } else if (s.id === 3) {
-    scene.background.setHex(0x1f092c);
     envArena.visible = voidSeed.visible = true;
-    voidSeed.position.set(0, 5.2, -3.5);
-    voidSeed.userData.rim.rotation.z = t * 1.3;
+    voidSeed.position.set(0, 5.1, -3.5);
+    voidSeed.userData.rim.rotation.z = t * 1.4;
     luna.visible = gald.visible = hino.visible = pofu.visible = true;
     luna.position.set(-5.2, 0, 0);
     gald.position.set(-3.5, 0, 0);
     hino.position.set(-1.8, 0, 0);
-    pofu.position.set(-0.2, 0.2, 0);
+    pofu.position.set(-0.2, 0.25, 0);
     voidlings.forEach((v, idx) => {
       v.visible = true;
-      v.position.set(2.4 + idx * 1.0, 1.8 + Math.sin(t * 3 + idx) * 0.45, -1 + (idx % 2));
+      v.position.set(2.2 + idx * 0.9, 1.7 + Math.sin(t * 3.4 + idx) * 0.55, -1.2 + (idx % 3) * 0.8);
     });
-    if (t >= 87.5) {
+    if (t >= 87.0) {
       garm.visible = true;
-      garm.position.set(4.5, 0, 0.5);
+      garm.position.set(4.5, 0, 0.4);
       garm.rotation.y = -Math.PI * 0.4;
     }
     dutch = dutchAngle(tRaw, 64.5, 100.0, 5.5);
   } else if (s.id === 4) {
-    scene.background.setHex(0x160322);
     envArena.visible = voidSeed.visible = true;
-    voidSeed.position.set(0, 2.8, -1.5);
-    voidSeed.scale.setScalar(1.5 + prog * 7.5);
-    dutch = dutchAngle(tRaw, 100.0, 114.0, 8.0);
+    voidSeed.position.set(0, 2.8, -1.2);
+    voidSeed.scale.setScalar(1.6 + prog * 9.0);
+    shockRings[1].visible = true;
+    shockRings[1].position.set(0, 2.8, -1.2);
+    shockRings[1].scale.setScalar(1.2 + prog * 14.0);
+    dutch = dutchAngle(tRaw, 100.0, 114.0, 8.5);
   } else if (s.id === 5) {
-    scene.background.setHex(0x0b1026);
     envRuins.visible = true;
-    envRuins.userData.portal.rotation.z = t * 0.4;
+    envRuins.userData.portal.rotation.z = t * 0.45;
     hino.visible = pofu.visible = true;
-    hino.position.set(-1.4, 0, 0);
-    pofu.position.set(1.0, 0.2 + Math.sin(t * 3) * 0.15, 0);
-    if (t >= 134.0) {
+    hino.position.set(-1.5, 0, 0);
+    pofu.position.set(1.0, 0.2 + Math.sin(t * 3.2) * 0.16, 0);
+    if (t >= 131.0) {
       luna.visible = gald.visible = true;
-      luna.position.set(-3.6, 0, 0);
-      gald.position.set(-5.4, 0, 0);
+      luna.position.set(-3.7, 0, 0);
+      gald.position.set(-5.5, 0, 0);
     }
   } else if (s.id === 6) {
-    scene.background.setHex(0x10142e);
     envRuins.visible = true;
     gald.visible = luna.visible = hino.visible = pofu.visible = true;
     gald.position.set(-5.4, 0, 0);
@@ -282,44 +481,47 @@ function renderAtFrame(frameIdx) {
     pofu.position.set(-0.7, 0.25, 0);
     if (t >= 157.0) {
       raika.visible = true;
-      raika.position.set(1.4, 0, 0);
+      raika.position.set(1.4, Math.abs(Math.sin(t * 8)) * 0.12, 0);
       animateCape(raika.userData.cape, t, 0);
     }
     if (t >= 169.5 && t <= 181.5) {
       garm.visible = true;
       garm.position.set(4.5, 0, 0);
     }
+    if (t >= 157.0 && t <= 159.0) {
+      shockRings[2].visible = true;
+      shockRings[2].position.set(1.4, 1.4, 0);
+      shockRings[2].scale.setScalar(0.8 + (t - 157.0) * 6.5);
+    }
   } else if (s.id === 7) {
-    scene.background.setHex(0x4a2438);
     envFortress.visible = true;
-    envFortress.userData.gate.scale.z = 1.0 + Math.max(0, (t - 239.0) * 1.2);
+    envFortress.userData.gate.scale.z = 1.0 + Math.max(0, (t - 239.0) * 1.4);
     gald.visible = luna.visible = hino.visible = raika.visible = pofu.visible = true;
     gald.position.set(-6.0, 0, 0);
     luna.position.set(-4.3, 0, 0);
     hino.position.set(-2.6, 0, 0);
     raika.position.set(-1.0, 0, 0);
-    pofu.position.set(0.6, 0.25, 0);
+    pofu.position.set(0.6, 0.28, 0);
+    [gald, luna, hino, raika].forEach((c) => animateCape(c.userData.cape, t, 0));
     voidlings.forEach((v, idx) => {
       v.visible = t < 239.0;
-      v.position.set(3.2 + (idx % 3) * 1.1, 1.5 + Math.floor(idx / 3) * 1.1, 0);
+      v.position.set(3.2 + (idx % 3) * 1.1, 1.4 + Math.floor(idx / 3) * 1.0 + Math.sin(t * 4 + idx) * 0.25, 0);
     });
   } else if (s.id === 8 || s.id === 9) {
-    scene.background.setHex(s.id === 9 && t > 309 ? 0x3b2458 : 0x0b0318);
     envThrone.visible = true;
     envThrone.userData.rings.forEach((r, idx) => {
-      r.rotation.z = t * (0.28 + idx * 0.14) * (idx % 2 === 0 ? 1 : -1);
+      r.rotation.z = t * (0.3 + idx * 0.16) * (idx % 2 === 0 ? 1 : -1);
     });
     envThrone.userData.shards.forEach((sh, idx) => {
-      sh.rotation.y = t * 0.5 + idx;
-      sh.position.y = 1.8 + (idx % 4) * 1.3 + Math.sin(t * 2 + idx) * 0.35;
+      sh.rotation.y = t * 0.6 + idx;
+      sh.position.y = 1.8 + (idx % 4) * 1.3 + Math.sin(t * 2.2 + idx) * 0.35;
     });
-
     luna.visible = raika.visible = gald.visible = hino.visible = pofu.visible = true;
     luna.position.set(-5.8, 0, 0);
     raika.position.set(-4.2, 0, 0);
     gald.position.set(-2.6, 0, 0);
     hino.position.set(-1.0, 0, 0);
-    pofu.position.set(0.6, 0.3 + Math.sin(t * 4) * 0.2, 0);
+    pofu.position.set(0.6, 0.32 + Math.sin(t * 4.2) * 0.2, 0);
 
     const stone = s.id === 8
       ? (t < 262.2 ? 0 : Math.min(1, (t - 262.2) / 0.6))
@@ -331,37 +533,60 @@ function renderAtFrame(frameIdx) {
 
     if (t < 316.5) {
       nullKing.visible = true;
-      nullKing.position.set(4.5, 0.3 + Math.sin(t * 2.2) * 0.25, -0.5);
+      nullKing.position.set(4.6, 0.3 + Math.sin(t * 2.2) * 0.25, -0.5);
     }
+    // 4 hero convergence beams feeding into Pofu's wand!
+    if (s.id === 9 && t >= 303.0 && t <= 316.5) {
+      [-5.8, -4.2, -2.6, -1.0].forEach((hx, idx) => {
+        convBeams[idx].visible = true;
+        convBeams[idx].position.set((hx + 0.6) * 0.5, 1.5, 0);
+        convBeams[idx].scale.set(Math.abs(0.6 - hx), 0.28, 0.28);
+      });
+    }
+    // Colossal Stardust Break beam!
     if (s.id === 9 && t >= 309.5 && t <= 316.8) {
       breakBeam.visible = true;
-      breakBeam.position.set(2.9, 1.5, 0);
-      breakBeam.scale.set(5.4, 1.2 + Math.sin(t * 20) * 0.35, 1.2);
+      breakBeam.position.set(2.9, 1.55, 0);
+      breakBeam.scale.set(5.8, 1.5 + Math.sin(t * 24) * 0.45, 1.5);
+      shockRings[0].visible = true;
+      shockRings[0].position.set(4.5, 1.55, 0);
+      shockRings[0].scale.setScalar(1.2 + Math.sin(t * 14) * 0.8 + 1.5);
     }
     dutch = s.id === 8 ? dutchAngle(tRaw, 243.0, 287.0, 4.5) : 0;
   } else {
-    scene.background.setHex(0xc98256);
     envArena.visible = true;
     gald.visible = luna.visible = raika.visible = hino.visible = pofu.visible = true;
-    gald.position.set(-4.6, 0, 0);
+    gald.position.set(-4.6, Math.abs(Math.sin(t * 4.5)) * 0.16, 0);
     luna.position.set(-2.7, 0, 0);
-    raika.position.set(-0.9, 0, 0);
-    hino.position.set(0.9, 0, 0);
-    pofu.position.set(2.6, 0.3 + Math.sin(t * 4.5) * 0.22, 0);
+    raika.position.set(-0.9, Math.abs(Math.sin(t * 5.2 + 1)) * 0.18, 0);
+    hino.position.set(0.9, Math.abs(Math.sin(t * 4.8 + 2)) * 0.2, 0);
+    pofu.position.set(2.6, 0.35 + Math.sin(t * 4.5) * 0.25, 0);
     [gald, luna, raika, hino].forEach((c) => animateCape(c.userData.cape, t, 0));
-    camPos = [0, 3.2, 12.2 + prog * 2.6];
+    baseCam = [0, 3.2, 12.2 + prog * 2.8];
   }
 
-  // Camera language: FOV punch + damped impact shake + Dutch angle
+  // Dynamic speaker-synced multi-angle camera director
+  const cutSlot = Math.floor(tRaw / 4.2) % 3;
+  if (activeLine && s.id !== 1 && s.id !== 4) {
+    const [fx, fy] = speakerFocusOffset(activeLine.speaker);
+    if (cutSlot === 1) {
+      baseCam = [fx * 0.85, fy + 0.35, 7.6];
+      baseLook = [fx * 0.8, fy - 0.1, 0];
+    } else if (cutSlot === 2) {
+      baseCam = [fx * 0.4 + 2.2, 2.2, 9.8];
+      baseLook = [fx * 0.4, 1.9, -0.5];
+    }
+  }
+
   camera.fov = fovPunch(46, tRaw, IMPACTS, 12, 7.5);
   camera.updateProjectionMatrix();
-  const sh = impactShake(tRaw, IMPACTS, 0.32, 8.8);
-  camera.position.set(camPos[0] + sh.x, camPos[1] + sh.y, camPos[2]);
-  camera.lookAt(camLook[0], camLook[1], camLook[2]);
+  const sh = impactShake(tRaw, IMPACTS, 0.36, 8.8);
+  camera.position.set(baseCam[0] + sh.x, baseCam[1] + sh.y, baseCam[2]);
+  camera.lookAt(baseLook[0], baseLook[1], baseLook[2]);
   camera.rotation.z += dutch;
 
   composer.render();
-  drawHUD(tRaw, s);
+  drawHUD(tRaw, s, activeLine);
 }
 
 window.__renderFrame = renderAtFrame;

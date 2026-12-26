@@ -3,19 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code WebGL Cinema</title>
+  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code GLSL Cinema</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw; height: 100vh; overflow: hidden;
-      background: #020306; color: #f5f1e6;
+      background: #000; color: #f5f1e6;
       font-family: "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
       user-select: none;
     }
-    #stage, #hud {
+    #glCanvas, #artCanvas {
       position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
     }
-    #hud { pointer-events: none; z-index: 2; }
+    #artCanvas { pointer-events: none; z-index: 2; }
+    #audioToast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+      padding: 8px 18px; border-radius: 999px;
+      background: rgba(14, 18, 26, 0.86);
+      border: 1px solid rgba(240, 208, 128, 0.58);
+      color: #fae8b8; font-size: 12px; letter-spacing: 0.08em;
+      backdrop-filter: blur(8px); cursor: pointer;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.45s ease;
+    }
+    #audioToast.hidden { opacity: 0; pointer-events: none; }
     #chrome {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
       display: flex; flex-direction: column; gap: 8px;
@@ -46,30 +57,11 @@
     .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip { font-size: 11px; padding: 4px 9px; white-space: nowrap; }
-    #audioToast {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
-      padding: 8px 18px; border-radius: 999px;
-      background: rgba(18, 22, 32, 0.82);
-      border: 1px solid rgba(240, 208, 128, 0.55);
-      color: #fae8b8; font-size: 12px; letter-spacing: 0.08em;
-      backdrop-filter: blur(8px); cursor: pointer;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-      transition: opacity 0.45s ease;
-    }
-    #audioToast.hidden { opacity: 0; pointer-events: none; }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
-  <canvas id="stage"></canvas>
-  <canvas id="hud"></canvas>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="artCanvas"></canvas>
 
   <div id="audioToast" class="hidden">🔊 画面をクリック / キー入力で音声ロックを解除</div>
 
@@ -85,248 +77,89 @@
   </div>
 
   <script type="module">
-    import * as THREE from 'three';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-    import { buildWorld } from './scenes.js';
+    import { GLBackdrop } from './gl_backdrop.js';
+    import { drawCinemaLayer } from './cinema_layers.js';
     import { TrailerAudio } from './audio.js';
 
     // =========================================================================
-    // TRAILER TIMELINE (138.5s / 2:19 — Official Trailer Beat Map)
+    // EXACT OFFICIAL TRAILER BEAT MAP (138.5s / 2:19)
     // =========================================================================
     const DURATION = 138.5;
     const SHOTS = [
-      { id: 1,  t0: 0.0,   t1: 9.0,   label: '01 霧の峰' },
-      { id: 2,  t0: 9.0,   t1: 15.0,  label: '02 ハイラル平原' },
-      { id: 3,  t0: 15.0,  t1: 29.0,  label: '03 深い森' },
-      { id: 4,  t0: 29.0,  t1: 35.0,  label: '04 ブラッドムーン' },
-      { id: 5,  t0: 35.0,  t1: 46.0,  label: '05 厄災の書' },
-      { id: 6,  t0: 46.0,  t1: 62.0,  label: '06 闇と希望' },
-      { id: 7,  t0: 62.0,  t1: 73.0,  label: '07 湖畔の騎行' },
-      { id: 8,  t0: 73.0,  t1: 84.0,  label: '08 トライフォース' },
-      { id: 9,  t0: 84.0,  t1: 89.0,  label: '09 大広間' },
-      { id: 10, t0: 89.0,  t1: 96.0,  label: '10 勇気の抜刀' },
-      { id: 11, t0: 96.0,  t1: 109.0, label: '11 蒼き神殿' },
-      { id: 12, t0: 109.0, t1: 122.0, label: '12 幕開け' },
-      { id: 13, t0: 122.0, t1: 138.5, label: '13 タイトル' },
+      { id: 1,  t0: 0.0,   t1: 8.0,   gl: 1,  label: '01 雲海アルプス' },
+      { id: 2,  t0: 8.0,   t1: 15.0,  gl: 2,  label: '02 ハイラル城と草原' },
+      { id: 3,  t0: 15.0,  t1: 27.0,  gl: 3,  label: '03 デクの樹と森' },
+      { id: 4,  t0: 27.0,  t1: 31.0,  gl: 4,  label: '04 森の滝と馬' },
+      { id: 5,  t0: 31.0,  t1: 36.0,  gl: 5,  label: '05 ブラッドムーン' },
+      { id: 6,  t0: 36.0,  t1: 59.5,  gl: 6,  label: '06 厄災の書と石門' },
+      { id: 7,  t0: 59.5,  t1: 71.0,  gl: 3,  label: '07 希望と4月29日' },
+      { id: 8,  t0: 71.0,  t1: 83.0,  gl: 7,  label: '08 荒野・洞窟・聖三角' },
+      { id: 9,  t0: 83.0,  t1: 95.0,  gl: 9,  label: '09 知恵と力' },
+      { id: 10, t0: 95.0,  t1: 103.0, gl: 10, label: '10 蒼き地下神殿' },
+      { id: 11, t0: 103.0, t1: 107.5, gl: 11, label: '11 黄昏の岩山' },
+      { id: 12, t0: 107.5, t1: 119.5, gl: 12, label: '12 雲海と空島遺跡' },
+      { id: 13, t0: 119.5, t1: 138.5, gl: 13, label: '13 タイトルロゴ' },
     ];
 
     const SUBTITLES = [
-      { t0: 20.0, t1: 26.5, jp: 'かつて知る世界は――' },
-      { t0: 32.5, t1: 39.0, jp: '変わりゆく　大いなる悪が' },
-      { t0: 39.5, t1: 46.0, jp: '目を覚まし' },
-      { t0: 46.2, t1: 50.2, jp: 'すべてが' },
-      { t0: 50.4, t1: 55.0, jp: '失われるだろう' },
-      { t0: 59.0, t1: 64.5, jp: 'だが　希望は消えない' },
-      { t0: 74.0, t1: 79.0, jp: '伝説の聖三角　“トライフォース”' },
-      { t0: 79.4, t1: 85.2, jp: '三つの力を象徴する　神の遺物' },
-      { t0: 90.0, t1: 95.5, jp: 'そして　“勇気”' },
-      { t0: 109.2, t1: 115.2, jp: 'ただ一つの伝説が始まる' },
-      { t0: 119.0, t1: 123.5, jp: '時は来た' },
+      { t0: 22.5, t1: 26.8, jp: '世界は' },
+      { t0: 31.2, t1: 35.5, jp: '変わりゆく' },
+      { t0: 35.8, t1: 39.2, jp: '邪悪なるものが' },
+      { t0: 39.4, t1: 43.2, jp: '目を覚まし' },
+      { t0: 43.5, t1: 47.0, jp: 'そして' },
+      { t0: 59.8, t1: 63.0, jp: 'だが　希望は消えない' },
+      { t0: 75.2, t1: 79.0, jp: '伝説の聖三角\n“トライフォース”' },
+      { t0: 79.2, t1: 82.8, jp: '三つの力を象徴する\n神の遺物' },
+      { t0: 83.2, t1: 86.8, jp: '“知恵”' },
+      { t0: 87.2, t1: 91.2, jp: '“力”' },
+      { t0: 119.8, t1: 123.0, jp: '時は来た' },
     ];
 
-    // =========================================================================
-    // RENDERER + PMREM ENVIRONMENT + POST-PROCESSING PIPELINE
-    // =========================================================================
-    const stageCanvas = document.getElementById('stage');
-    const hudCanvas = document.getElementById('hud');
-    const hctx = hudCanvas.getContext('2d');
-
-    const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x16222c, 0.018);
-
-    // Physical environment reflections for gold Triforce, steel blade, marble floor
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 260);
-
-    // Post-processing composer (RenderPass -> UnrealBloomPass -> Cinematic Grade -> OutputPass)
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.48, 0.7);
-    composer.addPass(bloomPass);
-
-    const CinematicGradeShader = {
-      uniforms: {
-        tDiffuse: { value: null },
-        uTime: { value: 0 },
-        uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
-        uChroma: { value: 0.0014 },
-        uVignette: { value: 0.42 },
-        uFade: { value: 0.0 },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        uniform float uTime, uChroma, uVignette, uFade;
-        uniform vec3 uTint;
-        varying vec2 vUv;
-        float rand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
-        void main() {
-          vec2 dir = vUv - 0.5;
-          float dist = length(dir);
-          // Subtle radial anamorphic chromatic aberration
-          vec2 off = dir * dist * uChroma * 2.2;
-          float r = texture2D(tDiffuse, vUv + off).r;
-          float g = texture2D(tDiffuse, vUv).g;
-          float b = texture2D(tDiffuse, vUv - off).b;
-          vec3 col = vec3(r, g, b) * uTint;
-          // Filmic S-curve contrast + subtle cinema grain + vignette
-          col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
-          col *= 1.0 - smoothstep(0.32, 0.92, dist) * uVignette;
-          float grain = (rand(vUv * 800.0 + fract(uTime * 19.3)) - 0.5) * 0.022;
-          col = max(vec3(0.0), col + grain);
-          col *= (1.0 - uFade);
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    };
-    const gradePass = new ShaderPass(CinematicGradeShader);
-    composer.addPass(gradePass);
-    composer.addPass(new OutputPass());
+    const glCanvas = document.getElementById('glCanvas');
+    const artCanvas = document.getElementById('artCanvas');
+    const actx = artCanvas.getContext('2d');
+    const backdrop = new GLBackdrop(glCanvas);
+    const audio = new TrailerAudio();
 
     let W = window.innerWidth, H = window.innerHeight;
     function resize() {
       W = window.innerWidth; H = window.innerHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      renderer.setSize(W, H, false);
-      composer.setSize(W, H);
-      bloomPass.resolution.set(W, H);
-      hudCanvas.width = Math.floor(W * dpr);
-      hudCanvas.height = Math.floor(H * dpr);
-      hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      camera.aspect = W / H;
-      camera.updateProjectionMatrix();
+      backdrop.resize(W, H);
+      artCanvas.width = Math.floor(W * dpr);
+      artCanvas.height = Math.floor(H * dpr);
+      actx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resize);
     resize();
-
-    const { updateWorld } = buildWorld(scene);
-    const audio = new TrailerAudio();
 
     function getShot(t) {
       for (const s of SHOTS) if (t >= s.t0 && t < s.t1) return s;
       return SHOTS[SHOTS.length - 1];
     }
 
-    function drawHUD(t, s, p) {
-      hctx.clearRect(0, 0, W, H);
-      // 2.39:1 Anamorphic cinema letterbox bars
-      const barH = Math.round(H * 0.11);
-      hctx.fillStyle = '#000';
-      hctx.fillRect(0, 0, W, barH);
-      hctx.fillRect(0, H - barH, W, barH);
-
-      // Opening tribute credits (Shot 1)
-      if (t >= 1.2 && t <= 4.4) {
-        const a = Math.sin(Math.min(1, (t - 1.2) / 3.2) * Math.PI);
-        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        hctx.fillStyle = '#f4f7fa';
-        hctx.shadowColor = 'rgba(0,0,0,0.65)'; hctx.shadowBlur = 16;
-        hctx.font = `600 ${Math.round(H * 0.052)}px Georgia, serif`;
-        hctx.fillText('PURE CODE CINEMA', W / 2, H * 0.51);
-        hctx.restore();
+    function getGLScene(shot, p) {
+      if (shot.id === 8) {
+        if (p < 0.34) return 7; // Golden Highlands
+        if (p < 0.68) return 8; // Glowing Blue Mushroom Cave
+        return 3;               // Forest floor
       }
-      if (t >= 5.0 && t <= 8.6) {
-        const a = Math.sin(Math.min(1, (t - 5.0) / 3.6) * Math.PI);
-        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        hctx.fillStyle = '#f6f2e8';
-        hctx.shadowColor = 'rgba(0,0,0,0.65)'; hctx.shadowBlur = 16;
-        hctx.font = `600 ${Math.round(H * 0.046)}px Georgia, serif`;
-        hctx.fillText('THE LEGEND TRIBUTE', W / 2, H * 0.51);
-        hctx.restore();
-      }
-
-      // Official Japanese subtitles
-      for (const sub of SUBTITLES) {
-        if (t >= sub.t0 && t <= sub.t1) {
-          const a = Math.min(1, (t - sub.t0) / 0.35) * Math.min(1, (sub.t1 - t) / 0.35);
-          hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-          hctx.fillStyle = '#f6f3ec';
-          hctx.shadowColor = 'rgba(0,0,0,0.92)'; hctx.shadowBlur = 14;
-          hctx.font = `600 ${Math.max(18, Math.round(H * 0.044))}px "Noto Serif CJK JP", serif`;
-          hctx.fillText(sub.jp, W / 2, H - barH - Math.round(H * 0.075));
-          hctx.restore();
-        }
-      }
-
-      // Shot 12 headline
-      if (t >= 109.2 && t <= 115.2) {
-        const a = Math.min(1, (t - 109.2) / 0.5) * Math.min(1, (115.2 - t) / 0.6);
-        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        hctx.fillStyle = '#f0e6cc'; hctx.shadowColor = 'rgba(0,0,0,0.85)'; hctx.shadowBlur = 18;
-        hctx.font = `500 ${Math.round(H * 0.032)}px Georgia, serif`;
-        hctx.fillText('BUT ONLY ONE', W / 2, H * 0.43);
-        hctx.font = `700 ${Math.round(H * 0.078)}px Georgia, serif`;
-        hctx.fillText('LEGEND', W / 2, H * 0.52);
-        hctx.restore();
-      }
-
-      // Shot 13 Metallic Gold/Silver Title Logo Sweep + Release Date
-      if (t >= 123.5 && t <= 132.5) {
-        const lp = (t - 123.5) / 9.0;
-        const a = Math.min(1, (t - 123.5) / 1.4) * Math.min(1, (132.5 - t) / 1.0);
-        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        const sweep = W * (0.15 + lp * 0.7);
-        const grad = hctx.createLinearGradient(sweep - W * 0.25, H * 0.36, sweep + W * 0.25, H * 0.58);
-        grad.addColorStop(0, '#8d7644');
-        grad.addColorStop(0.45, '#fff6cc');
-        grad.addColorStop(0.55, '#ffffff');
-        grad.addColorStop(1, '#756139');
-        hctx.fillStyle = grad;
-        hctx.shadowColor = 'rgba(110, 210, 220, 0.42)'; hctx.shadowBlur = 26;
-        hctx.font = `600 ${Math.round(H * 0.03)}px Georgia, serif`;
-        hctx.fillText('THE LEGEND OF', W / 2, H * 0.39);
-        hctx.font = `700 ${Math.round(H * 0.145)}px Georgia, serif`;
-        hctx.fillText('ZELDA', W / 2, H * 0.54);
-        hctx.font = `500 ${Math.round(H * 0.038)}px "Noto Serif CJK JP", serif`;
-        hctx.fillStyle = '#dce6e4';
-        hctx.fillText('ゼルダの伝説', W / 2, H * 0.62);
-        hctx.restore();
-      }
-      if (t >= 133.0) {
-        const a = Math.min(1, (t - 133.0) / 0.8);
-        hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        hctx.fillStyle = '#f2e8cf';
-        hctx.shadowColor = 'rgba(0,0,0,0.8)'; hctx.shadowBlur = 16;
-        hctx.font = `600 ${Math.round(H * 0.068)}px "Noto Serif CJK JP", serif`;
-        hctx.fillText('2027年4月29日(木・祝)', W / 2, H * 0.48);
-        hctx.font = `500 ${Math.round(H * 0.034)}px "Noto Serif CJK JP", serif`;
-        hctx.fillStyle = '#d4cbb6';
-        hctx.fillText('全国劇場公開', W / 2, H * 0.56);
-        hctx.restore();
-      }
+      return shot.gl;
     }
 
     function renderAt(t) {
       const s = getShot(t);
       const p = Math.max(0, Math.min(1, (t - s.t0) / Math.max(0.01, s.t1 - s.t0)));
-      gradePass.uniforms.uTime.value = t;
-      // Smooth cinema cut fades at shot boundaries
-      const edgeIn = Math.min(1, (t - s.t0) / 0.35);
-      const edgeOut = Math.min(1, (s.t1 - t) / 0.35);
-      gradePass.uniforms.uFade.value = 1.0 - Math.min(edgeIn, edgeOut);
+      const edgeIn = Math.min(1, (t - s.t0) / 0.32);
+      const edgeOut = Math.min(1, (s.t1 - t) / 0.32);
+      const fade = 1.0 - Math.min(edgeIn, edgeOut);
 
-      updateWorld(t, s, p, camera, bloomPass, gradePass.uniforms);
-      composer.render();
-      drawHUD(t, s, p);
+      backdrop.render(t, p, getGLScene(s, p), fade);
+      drawCinemaLayer(actx, W, H, t, s, p, SUBTITLES);
     }
 
     // =========================================================================
-    // UI & ANIMATION LOOP
+    // AUTOPLAY + AUTO-AUDIO UNLOCK + CONTROLS
     // =========================================================================
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');
@@ -344,7 +177,6 @@
       chipsDiv.appendChild(b);
     });
 
-    // Autoplay video + attempt immediate Web Audio enable on load/reload
     let playing = true, curTime = 0, lastTs = performance.now(), dimTimer = null;
     function fmt(sec) {
       const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
@@ -382,6 +214,7 @@
     }
     tryAutoAudio();
     bumpChrome();
+
     playBtn.onclick = () => {
       playing = !playing; lastTs = performance.now();
       playBtn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';
@@ -390,6 +223,7 @@
       const on = audio.toggle();
       audioBtn.textContent = on ? '🔊 音ON' : '🔇 音ON';
       audioBtn.classList.toggle('active', on);
+      if (on) audioToast.classList.add('hidden');
     };
     scrub.oninput = () => { curTime = Number(scrub.value) || 0; };
     fsBtn.onclick = () => {

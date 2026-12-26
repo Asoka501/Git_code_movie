@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code WebGL Recreation</title>
+  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code WebGL Cinema</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -49,29 +49,30 @@
     #startOverlay {
       position: fixed; inset: 0; z-index: 20;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-      background: radial-gradient(circle at center, rgba(10,18,24,0.68), rgba(2,3,6,0.92));
+      background: radial-gradient(circle at center, rgba(10,18,24,0.68), rgba(2,3,6,0.94));
       transition: opacity 0.6s ease;
     }
     #startOverlay.hidden { opacity: 0; pointer-events: none; }
     #startTitle {
       font-size: clamp(22px, 3.6vw, 42px); letter-spacing: 0.22em; color: #f4df9e;
-      text-shadow: 0 0 28px rgba(230,190,90,0.45);
+      text-shadow: 0 0 28px rgba(230,190,90,0.48);
       text-align: center; padding: 0 20px;
     }
     #startSub {
-      font-size: 13px; color: #b7c2cc; letter-spacing: 0.14em; text-align: center;
+      font-size: 13px; color: #b7c2cc; letter-spacing: 0.12em; text-align: center; padding: 0 16px;
     }
     #startBtn {
       padding: 12px 32px; font-size: 15px; border-radius: 999px;
-      background: linear-gradient(135deg, rgba(206,166,70,0.9), rgba(140,104,34,0.9));
+      background: linear-gradient(135deg, rgba(206,166,70,0.92), rgba(140,104,34,0.92));
       border: 1px solid #ffebb0; color: #120d02; font-weight: 700;
-      box-shadow: 0 0 28px rgba(230,186,84,0.38);
+      box-shadow: 0 0 28px rgba(230,186,84,0.42);
     }
   </style>
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -82,7 +83,7 @@
 
   <div id="startOverlay">
     <div id="startTitle">映画『ゼルダの伝説』トレーラー</div>
-    <div id="startSub">100% PURE CODE — Three.js WebGL / GLSL / Web Audio API (2:19)</div>
+    <div id="startSub">100% PURE CODE CINEMA — Three.js PBR + UnrealBloom + GLSL + Web Audio (2:19)</div>
     <button id="startBtn">▶ 音付きで再生開始</button>
   </div>
 
@@ -99,9 +100,17 @@
 
   <script type="module">
     import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { buildWorld } from './scenes.js';
+    import { TrailerAudio } from './audio.js';
 
     // =========================================================================
-    // TRAILER TIMELINE (138.5s / 2:19 — Exact Beat Map)
+    // TRAILER TIMELINE (138.5s / 2:19 — Official Trailer Beat Map)
     // =========================================================================
     const DURATION = 138.5;
     const SHOTS = [
@@ -135,7 +144,7 @@
     ];
 
     // =========================================================================
-    // RENDERER / CAMERA / HUD SETUP
+    // RENDERER + PMREM ENVIRONMENT + POST-PROCESSING PIPELINE
     // =========================================================================
     const stageCanvas = document.getElementById('stage');
     const hudCanvas = document.getElementById('hud');
@@ -144,1110 +153,92 @@
     const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x16222c, 0.018);
 
-    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 240);
+    // Physical environment reflections for gold Triforce, steel blade, marble floor
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 260);
+
+    // Post-processing composer (RenderPass -> UnrealBloomPass -> Cinematic Grade -> OutputPass)
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.48, 0.7);
+    composer.addPass(bloomPass);
+
+    const CinematicGradeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0 },
+        uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
+        uChroma: { value: 0.0014 },
+        uVignette: { value: 0.42 },
+        uFade: { value: 0.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uTime, uChroma, uVignette, uFade;
+        uniform vec3 uTint;
+        varying vec2 vUv;
+        float rand(vec2 co) { return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main() {
+          vec2 dir = vUv - 0.5;
+          float dist = length(dir);
+          // Subtle radial anamorphic chromatic aberration
+          vec2 off = dir * dist * uChroma * 2.2;
+          float r = texture2D(tDiffuse, vUv + off).r;
+          float g = texture2D(tDiffuse, vUv).g;
+          float b = texture2D(tDiffuse, vUv - off).b;
+          vec3 col = vec3(r, g, b) * uTint;
+          // Filmic S-curve contrast + subtle cinema grain + vignette
+          col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
+          col *= 1.0 - smoothstep(0.32, 0.92, dist) * uVignette;
+          float grain = (rand(vUv * 800.0 + fract(uTime * 19.3)) - 0.5) * 0.022;
+          col = max(vec3(0.0), col + grain);
+          col *= (1.0 - uFade);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    };
+    const gradePass = new ShaderPass(CinematicGradeShader);
+    composer.addPass(gradePass);
+    composer.addPass(new OutputPass());
 
     let W = window.innerWidth, H = window.innerHeight;
     function resize() {
       W = window.innerWidth; H = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       renderer.setSize(W, H, false);
-      hudCanvas.width = Math.floor(W * Math.min(window.devicePixelRatio || 1, 2));
-      hudCanvas.height = Math.floor(H * Math.min(window.devicePixelRatio || 1, 2));
-      hctx.setTransform(Math.min(window.devicePixelRatio || 1, 2), 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
+      composer.setSize(W, H);
+      bloomPass.resolution.set(W, H);
+      hudCanvas.width = Math.floor(W * dpr);
+      hudCanvas.height = Math.floor(H * dpr);
+      hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       camera.aspect = W / H;
       camera.updateProjectionMatrix();
     }
     window.addEventListener('resize', resize);
     resize();
 
-    // Soft circular bokeh particle texture
-    function makeGlowTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d');
-      const r = g.createRadialGradient(32, 32, 1, 32, 32, 30);
-      r.addColorStop(0, inner);
-      r.addColorStop(0.45, 'rgba(255,245,210,0.45)');
-      r.addColorStop(1, outer);
-      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-      return new THREE.CanvasTexture(c);
-    }
-    const bokehTex = makeGlowTex();
-
-    // =========================================================================
-    // PROCEDURAL GLSL SKY DOME (Volumetric Clouds, Blood Moon, Twilight, Dawn)
-    // =========================================================================
-    const skyUniforms = {
-      uTime: { value: 0 },
-      uTop: { value: new THREE.Color(0x0b1622) },
-      uMid: { value: new THREE.Color(0x2d4a5d) },
-      uBot: { value: new THREE.Color(0x88a4b2) },
-      uCloudMix: { value: 0.55 },
-      uMoonMix: { value: 0.0 },
-    };
-    const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(150, 32, 24),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: skyUniforms,
-        vertexShader: `
-          varying vec3 vDir;
-          void main() {
-            vDir = normalize(position);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform float uTime;
-          uniform vec3 uTop, uMid, uBot;
-          uniform float uCloudMix, uMoonMix;
-          varying vec3 vDir;
-
-          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-          float noise(vec2 p){
-            vec2 i = floor(p), f = fract(p);
-            vec2 u = f * f * (3.0 - 2.0 * f);
-            return mix(mix(hash(i), hash(i+vec2(1,0)), u.x),
-                       mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y);
-          }
-          float fbm(vec2 p){
-            float v = 0.0, a = 0.5;
-            for(int i=0;i<5;i++){ v += a * noise(p); p *= 2.03; a *= 0.5; }
-            return v;
-          }
-          void main(){
-            float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
-            vec3 col = mix(uBot, uMid, smoothstep(0.32, 0.56, h));
-            col = mix(col, uTop, smoothstep(0.56, 0.96, h));
-
-            vec2 uv = vDir.xz / (max(vDir.y, 0.05) + 0.35);
-            float cl = fbm(uv * 2.1 + vec2(uTime * 0.018, uTime * 0.009));
-            float cloudAlpha = smoothstep(0.42, 0.78, cl) * uCloudMix * smoothstep(0.35, 0.62, h);
-            vec3 cloudCol = mix(vec3(0.86, 0.91, 0.96), vec3(0.95, 0.25, 0.20), uMoonMix);
-            col = mix(col, cloudCol, cloudAlpha * 0.55);
-
-            // Blood Moon disc in Shot 4
-            if (uMoonMix > 0.01) {
-              vec3 moonDir = normalize(vec3(0.24, 0.22, -0.94));
-              float d = dot(normalize(vDir), moonDir);
-              float disc = smoothstep(0.986, 0.9885, d);
-              float halo = pow(max(d, 0.0), 22.0);
-              float crater = fbm(vDir.xy * 18.0);
-              col += vec3(0.95, 0.22, 0.14) * halo * 0.85 * uMoonMix;
-              col = mix(col, vec3(0.98, 0.42, 0.26) * (0.72 + 0.38 * crater), disc * uMoonMix);
-            }
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-      }),
-    );
-    scene.add(skyDome);
-
-    // Lighting rig
-    const keyLight = new THREE.DirectionalLight(0xfff1cf, 2.2);
-    keyLight.position.set(14, 18, 12);
-    scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x78b8ff, 1.2);
-    rimLight.position.set(-14, 8, -12);
-    scene.add(rimLight);
-    const ambLight = new THREE.AmbientLight(0x3a4a5e, 1.15);
-    scene.add(ambLight);
-
-    // Ambient floating dust / fireflies (2,000 circular bokeh particles)
-    const P_COUNT = 2000;
-    const pPos = new Float32Array(P_COUNT * 3);
-    const pSpd = new Float32Array(P_COUNT);
-    for (let i = 0; i < P_COUNT; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 60;
-      pPos[i * 3 + 1] = Math.random() * 20 - 1;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 50 - 6;
-      pSpd[i] = 0.5 + Math.random() * 1.4;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({
-      size: 0.26, map: bokehTex, color: 0xffe8a8, transparent: true, opacity: 0.65,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const particles = new THREE.Points(pGeo, pMat);
-    scene.add(particles);
-
-    // =========================================================================
-    // SCENE GROUPS (1:1 Cinematic Environments)
-    // =========================================================================
-    const grpAlpine = new THREE.Group();
-    const grpField = new THREE.Group();
-    const grpForest = new THREE.Group();
-    const grpBlood = new THREE.Group();
-    const grpLake = new THREE.Group();
-    const grpTriforce = new THREE.Group();
-    const grpHall = new THREE.Group();
-    const grpSword = new THREE.Group();
-    const grpShrine = new THREE.Group();
-    const grpTitle = new THREE.Group();
-    scene.add(grpAlpine, grpField, grpForest, grpBlood, grpLake, grpTriforce, grpHall, grpSword, grpShrine, grpTitle);
-    const ALL_GRPS = [grpAlpine, grpField, grpForest, grpBlood, grpLake, grpTriforce, grpHall, grpSword, grpShrine, grpTitle];
-
-    // --- 1. Alpine Peaks & Mist ---
-    const peakMat = new THREE.MeshStandardMaterial({ color: 0x1d2d3b, roughness: 0.88 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xd9e6f0, roughness: 0.65 });
-    [
-      [-18, 0, -28, 12, 16], [-6, 0, -34, 15, 21], [8, 0, -30, 13, 18], [22, 0, -26, 12, 15],
-      [-12, 0, -20, 9, 10], [12, 0, -22, 10, 11],
-    ].forEach(([x, y, z, r, h]) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), peakMat);
-      m.position.set(x, h * 0.45 - 3, z);
-      const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.46, h * 0.46, 7), snowMat);
-      s.position.set(x, h * 0.72 - 3, z);
-      grpAlpine.add(m, s);
-    });
-    const mistSheets = [];
-    for (let i = 0; i < 6; i++) {
-      const mp = new THREE.Mesh(
-        new THREE.PlaneGeometry(75, 16),
-        new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xc2d4e2, transparent: true, opacity: 0.22, depthWrite: false }),
-      );
-      mp.position.set((i % 2 === 0 ? -8 : 8), 1 + i * 1.4, -10 - i * 4.5);
-      grpAlpine.add(mp);
-      mistSheets.push(mp);
-    }
-
-    // --- 2. Hyrule Field & Distant Castle ---
-    const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 120, 48, 48),
-      new THREE.MeshStandardMaterial({ color: 0x3f6b32, roughness: 0.92 }),
-    );
-    grass.rotation.x = -Math.PI * 0.5;
-    const gPos = grass.geometry.attributes.position;
-    for (let i = 0; i < gPos.count; i++) {
-      const x = gPos.getX(i), y = gPos.getY(i);
-      gPos.setZ(i, Math.sin(x * 0.08) * Math.cos(y * 0.07) * 1.8 - 0.5);
-    }
-    grass.geometry.computeVertexNormals();
-    grpField.add(grass);
-    const castleSil = new THREE.Group();
-    castleSil.position.set(-16, 0.5, -42);
-    const silMat = new THREE.MeshStandardMaterial({ color: 0x455864, roughness: 0.85 });
-    [[-4, 5, 2.2], [-1.5, 8.5, 2.8], [1.5, 12.5, 3.2], [4.5, 7.2, 2.4]].forEach(([cx, ch, cw]) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cw), silMat);
-      b.position.set(cx, ch * 0.5, 0);
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(cw * 0.72, ch * 0.5, 4), silMat);
-      sp.position.set(cx, ch + ch * 0.25, 0);
-      sp.rotation.y = Math.PI * 0.25;
-      castleSil.add(b, sp);
-    });
-    grpField.add(castleSil);
-    // Rider silhouettes
-    const riders = new THREE.Group();
-    const riderMat = new THREE.MeshStandardMaterial({ color: 0x1a2618, roughness: 0.9 });
-    for (let i = 0; i < 2; i++) {
-      const horse = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 6, 10), riderMat);
-      horse.rotation.x = Math.PI * 0.5;
-      horse.position.set(i * 1.4 - 0.6, 0.75, -i * 1.6);
-      const person = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.65, 6, 10), riderMat);
-      person.position.set(i * 1.4 - 0.6, 1.5, -i * 1.6);
-      riders.add(horse, person);
-    }
-    grpField.add(riders);
-
-    // --- Procedural CanvasTexture Helpers (Pure Code PBR) ---
-    function makeBarkTextures() {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-      const g = c.getContext('2d');
-      const bc = document.createElement('canvas'); bc.width = 512; bc.height = 512;
-      const bg = bc.getContext('2d');
-
-      g.fillStyle = '#241a13'; g.fillRect(0, 0, 512, 512);
-      bg.fillStyle = '#606060'; bg.fillRect(0, 0, 512, 512);
-
-      // Deep vertical fissures & bark ridges
-      for (let i = 0; i < 160; i++) {
-        const x = (i / 160) * 512 + (Math.random() - 0.5) * 4;
-        const w = 1.5 + Math.random() * 5.5;
-        const dark = Math.random() < 0.52;
-        g.strokeStyle = dark ? `rgba(10,7,5,${0.45 + Math.random() * 0.45})` : `rgba(74,56,39,${0.25 + Math.random() * 0.4})`;
-        g.lineWidth = w;
-        bg.strokeStyle = dark ? `rgba(15,15,15,${0.55 + Math.random() * 0.4})` : `rgba(215,215,215,${0.35 + Math.random() * 0.4})`;
-        bg.lineWidth = w;
-        g.beginPath(); bg.beginPath();
-        let y = 0, cx = x;
-        g.moveTo(cx, y); bg.moveTo(cx, y);
-        while (y < 512) {
-          y += 18 + Math.random() * 26;
-          cx += (Math.random() - 0.5) * 9;
-          g.lineTo(cx, y); bg.lineTo(cx, y);
-        }
-        g.stroke(); bg.stroke();
-      }
-      // Subtle horizontal knots / cross fractures
-      for (let i = 0; i < 42; i++) {
-        const x = Math.random() * 512, y = Math.random() * 512;
-        const r = 6 + Math.random() * 16;
-        g.strokeStyle = 'rgba(12,8,5,0.45)'; g.lineWidth = 2;
-        g.beginPath(); g.ellipse(x, y, r, r * 0.32, (Math.random() - 0.5) * 0.3, 0, Math.PI * 2); g.stroke();
-        bg.strokeStyle = 'rgba(20,20,20,0.55)'; bg.lineWidth = 2.5;
-        bg.beginPath(); bg.ellipse(x, y, r, r * 0.32, (Math.random() - 0.5) * 0.3, 0, Math.PI * 2); bg.stroke();
-      }
-      // Moss mottling patches (denser near base/lower UVs)
-      for (let i = 0; i < 110; i++) {
-        const x = Math.random() * 512;
-        const y = Math.pow(Math.random(), 0.72) * 512;
-        const r = 10 + Math.random() * 34;
-        const mg = g.createRadialGradient(x, y, 2, x, y, r);
-        mg.addColorStop(0, `rgba(48,88,38,${0.32 + Math.random() * 0.34})`);
-        mg.addColorStop(0.6, `rgba(34,64,28,${0.18 + Math.random() * 0.2})`);
-        mg.addColorStop(1, 'rgba(34,64,28,0)');
-        g.fillStyle = mg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
-      const map = new THREE.CanvasTexture(c);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 3);
-      const bumpMap = new THREE.CanvasTexture(bc);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(2, 3);
-      return { map, bumpMap };
-    }
-
-    function makeForestFloorTexture() {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-      const g = c.getContext('2d');
-      g.fillStyle = '#111d11'; g.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 240; i++) {
-        const x = Math.random() * 512, y = Math.random() * 512, r = 14 + Math.random() * 52;
-        const rg = g.createRadialGradient(x, y, 2, x, y, r);
-        const moss = Math.random() < 0.65;
-        rg.addColorStop(0, moss ? 'rgba(42,74,32,0.34)' : 'rgba(54,40,24,0.28)');
-        rg.addColorStop(1, 'rgba(17,29,17,0)');
-        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
-      for (let i = 0; i < 280; i++) {
-        g.fillStyle = Math.random() < 0.4 ? 'rgba(98,118,52,0.35)' : 'rgba(72,54,30,0.32)';
-        g.beginPath();
-        g.ellipse(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 4, 1 + Math.random() * 2, Math.random() * Math.PI, 0, Math.PI * 2);
-        g.fill();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 6);
-      return tex;
-    }
-
-    function makeMarbleFloorTextures() {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-      const g = c.getContext('2d');
-      const tiles = 4, s = 512 / tiles;
-      for (let ry = 0; ry < tiles; ry++) {
-        for (let rx = 0; rx < tiles; rx++) {
-          const light = (rx + ry) % 2 === 0;
-          g.fillStyle = light ? '#c7bfb0' : '#242228';
-          g.fillRect(rx * s, ry * s, s, s);
-          // Delicate marble veining
-          g.save(); g.beginPath(); g.rect(rx * s, ry * s, s, s); g.clip();
-          for (let v = 0; v < 7; v++) {
-            g.strokeStyle = light ? `rgba(110,104,96,${0.12 + Math.random() * 0.14})` : `rgba(165,158,148,${0.1 + Math.random() * 0.14})`;
-            g.lineWidth = 0.8 + Math.random() * 2.1;
-            g.beginPath();
-            let px = rx * s + Math.random() * s, py = ry * s;
-            g.moveTo(px, py);
-            while (py < (ry + 1) * s) { py += 20; px += (Math.random() - 0.5) * 28; g.lineTo(px, py); }
-            g.stroke();
-          }
-          g.restore();
-          // Gold inlaid seam border
-          g.strokeStyle = 'rgba(182,150,86,0.35)';
-          g.lineWidth = 2;
-          g.strokeRect(rx * s + 1, ry * s + 1, s - 2, s - 2);
-        }
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 8);
-      return tex;
-    }
-
-    function makeStainedGlassTexture(variant = 0) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 768;
-      const g = c.getContext('2d');
-      g.fillStyle = '#0c0b10'; g.fillRect(0, 0, 256, 768);
-
-      // Pointed gothic lancet clip
-      g.save();
-      g.beginPath();
-      g.moveTo(14, 756); g.lineTo(14, 210);
-      g.quadraticCurveTo(18, 70, 128, 16);
-      g.quadraticCurveTo(238, 70, 242, 210);
-      g.lineTo(242, 756); g.closePath();
-      g.clip();
-
-      // Radiant vertical glass gradient (amber/gold core, sapphire/emerald sides)
-      const bg = g.createLinearGradient(0, 16, 0, 756);
-      if (variant === 1) {
-        bg.addColorStop(0, '#fff3b8'); bg.addColorStop(0.28, '#e8b954');
-        bg.addColorStop(0.62, '#3a6ea8'); bg.addColorStop(1, '#1e3556');
-      } else {
-        bg.addColorStop(0, '#ffe89c'); bg.addColorStop(0.32, '#c88d36');
-        bg.addColorStop(0.65, '#2b5d7c'); bg.addColorStop(1, '#193242');
-      }
-      g.fillStyle = bg; g.fillRect(0, 0, 256, 768);
-
-      // Diamond leaded glass mosaic panes
-      const step = 36;
-      const palette = variant === 1
-        ? ['rgba(255,232,140,0.45)', 'rgba(220,165,68,0.38)', 'rgba(72,142,218,0.4)', 'rgba(186,62,58,0.32)']
-        : ['rgba(255,220,130,0.36)', 'rgba(62,130,192,0.42)', 'rgba(48,148,118,0.35)', 'rgba(218,136,52,0.36)'];
-      for (let y = 0; y < 780; y += step) {
-        for (let x = 0; x < 280; x += step) {
-          g.fillStyle = palette[(x / step + y / step) % palette.length];
-          g.beginPath();
-          g.moveTo(x, y - step / 2); g.lineTo(x + step / 2, y);
-          g.lineTo(x, y + step / 2); g.lineTo(x - step / 2, y); g.closePath();
-          g.fill();
-          g.strokeStyle = 'rgba(18,16,22,0.68)'; g.lineWidth = 2; g.stroke();
-        }
-      }
-
-      // Upper rose rosette & golden sun emblem
-      const rg = g.createRadialGradient(128, 175, 8, 128, 175, 86);
-      rg.addColorStop(0, 'rgba(255,250,210,0.95)');
-      rg.addColorStop(0.5, 'rgba(248,196,76,0.75)');
-      rg.addColorStop(1, 'rgba(248,196,76,0)');
-      g.fillStyle = rg; g.beginPath(); g.arc(128, 175, 86, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#18141a'; g.lineWidth = 5;
-      g.beginPath(); g.arc(128, 175, 62, 0, Math.PI * 2); g.stroke();
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        g.beginPath(); g.moveTo(128, 175);
-        g.lineTo(128 + Math.cos(a) * 62, 175 + Math.sin(a) * 62); g.stroke();
-      }
-      // Subtle Triforce motif inside center lancet
-      if (variant === 1) {
-        g.fillStyle = 'rgba(255,244,170,0.88)';
-        g.strokeStyle = '#30220a'; g.lineWidth = 3;
-        const drawTri = (cx, cy, s) => {
-          g.beginPath(); g.moveTo(cx, cy - s); g.lineTo(cx - s * 0.95, cy + s * 0.72);
-          g.lineTo(cx + s * 0.95, cy + s * 0.72); g.closePath(); g.fill(); g.stroke();
-        };
-        drawTri(128, 340, 26); drawTri(103, 384, 26); drawTri(153, 384, 26);
-      }
-
-      // Vertical stone mullions & horizontal transoms
-      g.strokeStyle = '#161318'; g.lineWidth = 8;
-      g.beginPath(); g.moveTo(88, 756); g.lineTo(88, 225); g.moveTo(168, 756); g.lineTo(168, 225); g.stroke();
-      for (const ty of [250, 440, 610]) {
-        g.beginPath(); g.moveTo(14, ty); g.lineTo(242, ty); g.stroke();
-      }
-      g.restore();
-
-      // Outer carved frame
-      g.strokeStyle = '#2c2724'; g.lineWidth = 14;
-      g.beginPath();
-      g.moveTo(14, 756); g.lineTo(14, 210);
-      g.quadraticCurveTo(18, 70, 128, 16);
-      g.quadraticCurveTo(238, 70, 242, 210);
-      g.lineTo(242, 756); g.closePath(); g.stroke();
-      return new THREE.CanvasTexture(c);
-    }
-
-    // --- 3. Deep Deku Forest + Procedural Bark + Volumetric God Rays ---
-    const { map: barkMap, bumpMap: barkBump } = makeBarkTextures();
-    const forestFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(88, 78),
-      new THREE.MeshStandardMaterial({ map: makeForestFloorTexture(), roughness: 0.94 }),
-    );
-    forestFloor.rotation.x = -Math.PI * 0.5;
-    grpForest.add(forestFloor);
-
-    const trunkMat = new THREE.MeshStandardMaterial({
-      map: barkMap, bumpMap: barkBump, bumpScale: 0.18, roughness: 0.92, color: 0xb6a492,
-    });
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x162d14, roughness: 0.88, side: THREE.DoubleSide });
-    const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4938, bumpMap: barkBump, bumpScale: 0.08, roughness: 0.9 });
-
-    // Multi-layered ancient trunks with flared roots & spreading canopy limbs
-    for (let i = 0; i < 32; i++) {
-      const ang = (i / 32) * Math.PI * 2 + (i % 3) * 0.08;
-      const dist = 5.4 + (i % 4) * 4.1;
-      const tx = Math.cos(ang) * dist * 1.45;
-      const tz = Math.sin(ang) * dist * 0.92 - 9.5;
-      const h = 15 + (i % 5) * 2.2;
-      const rBot = 0.58 + (i % 3) * 0.24;
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(rBot * 0.56, rBot * 1.15, h, 12), trunkMat);
-      tr.position.set(tx, h * 0.48, tz);
-      tr.rotation.z = Math.sin(i * 1.7) * 0.06;
-      tr.rotation.x = Math.cos(i * 1.3) * 0.04;
-      grpForest.add(tr);
-
-      // Flared surface roots on foreground/mid trees
-      if (dist < 14) {
-        for (let k = 0; k < 3; k++) {
-          const ra = ang + k * 2.1 + 0.5;
-          const root = new THREE.Mesh(new THREE.ConeGeometry(rBot * 0.45, 2.6, 7), trunkMat);
-          root.position.set(tx + Math.cos(ra) * (rBot * 0.8), 0.38, tz + Math.sin(ra) * (rBot * 0.8));
-          root.rotation.z = -Math.cos(ra) * 0.95;
-          root.rotation.x = Math.sin(ra) * 0.95;
-          grpForest.add(root);
-        }
-      }
-      // Spreading upper branches + foliage canopy domes
-      if (i % 2 === 0) {
-        const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.26, 4.8, 7), trunkMat);
-        const side = i % 4 === 0 ? 1 : -1;
-        limb.position.set(tx + side * 1.8, h * 0.62, tz);
-        limb.rotation.z = -side * 0.85;
-        grpForest.add(limb);
-
-        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 + (i % 3) * 0.9, 1), canopyMat);
-        bush.scale.set(1.5, 0.65, 1.3);
-        bush.position.set(tx + side * 2.2, h * 0.72, tz);
-        grpForest.add(bush);
-      }
-    }
-
-    // Ancient mossy stone arch & pedestal behind the forest spirits
-    const archGrp = new THREE.Group();
-    archGrp.position.set(0, 0, -7.8);
-    for (const ax of [-2.4, 2.4]) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.2, 0.95), mossStoneMat);
-      pillar.position.set(ax, 2.6, 0);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 1.3), mossStoneMat);
-      cap.position.set(ax, 5.3, 0);
-      archGrp.add(pillar, cap);
-    }
-    const archTop = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.44, 8, 20, Math.PI), mossStoneMat);
-    archTop.position.set(0, 5.2, 0);
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.55, 0.55, 16), mossStoneMat);
-    pedestal.position.set(0, 0.25, 1.2);
-    const runeRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.95, 1.15, 28),
-      new THREE.MeshBasicMaterial({ color: 0x9ef58e, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
-    );
-    runeRing.rotation.x = -Math.PI * 0.5; runeRing.position.set(0, 0.55, 1.2);
-    archGrp.add(archTop, pedestal, runeRing);
-    grpForest.add(archGrp);
-
-    // Volumetric soft-edge GLSL god rays (drifting dust striations, zero hard cone edges)
-    const forestRayUniforms = { uTime: { value: 0 } };
-    const godRayMat = new THREE.ShaderMaterial({
-      uniforms: forestRayUniforms,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `
-        uniform float uTime; varying vec2 vUv;
-        void main(){
-          float horiz = pow(sin(vUv.x * 3.14159265), 2.4);
-          float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
-          float stria = 0.72 + 0.28 * sin(vUv.x * 26.0 + uTime * 0.55) * cos(vUv.y * 8.0 - uTime * 0.4);
-          float dust = 0.85 + 0.15 * sin(vUv.y * 42.0 - uTime * 1.4 + vUv.x * 11.0);
-          float a = horiz * vert * stria * dust * 0.145;
-          vec3 col = mix(vec3(0.72, 0.94, 0.62), vec3(1.0, 0.96, 0.72), vUv.y);
-          gl_FragColor = vec4(col, a);
-        }
-      `,
-    });
-    const forestRays = [];
-    for (let i = 0; i < 8; i++) {
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(4.2 + (i % 3) * 1.3, 21), godRayMat);
-      plane.position.set(-11 + i * 3.2, 8.6, -5.5 - (i % 3) * 2.8);
-      plane.rotation.z = -0.34 + (i % 2) * 0.04;
-      plane.rotation.y = (i % 3 - 1) * 0.22;
-      grpForest.add(plane);
-      forestRays.push(plane);
-    }
-
-    // Little forest spirit silhouettes (Korok-inspired wood masks)
-    const spirits = new THREE.Group();
-    const spiritMat = new THREE.MeshStandardMaterial({ color: 0x4b5c34, roughness: 0.8 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x7bc244, roughness: 0.58, side: THREE.DoubleSide });
-    for (let i = 0; i < 5; i++) {
-      const sp = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 6, 8), spiritMat);
-      body.position.y = 0.52;
-      const mask = new THREE.Mesh(new THREE.CircleGeometry(0.30, 8), leafMat);
-      mask.position.set(0, 0.72, 0.25);
-      const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.95, 0.95),
-        new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xc2ff98, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
-      );
-      glow.position.set(0, 0.7, 0.22);
-      sp.add(body, mask, glow);
-      sp.position.set(-3.4 + i * 1.7, 0, -3.5 - (i % 2) * 1.4);
-      spirits.add(sp);
-    }
-    grpForest.add(spirits);
-    // Warm sunlit bounce light inside the clearing
-    const forestSun = new THREE.PointLight(0xdef5a8, 18, 28);
-    forestSun.position.set(-2, 7.5, -5);
-    grpForest.add(forestSun);
-
-    // --- 4. Blood Moon Spire ---
-    const bloodSpireMat = new THREE.MeshStandardMaterial({ color: 0x0a0406, roughness: 0.9 });
-    [[-6.5, 11, -14], [1.5, 15, -18], [8.5, 9, -15]].forEach(([bx, bh, bz]) => {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, bh, 2.2), bloodSpireMat);
-      t.position.set(bx, bh * 0.5, bz);
-      const r = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5.2, 4), bloodSpireMat);
-      r.position.set(bx, bh + 2.6, bz); r.rotation.y = Math.PI * 0.25;
-      grpBlood.add(t, r);
-    });
-    const balcony = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 6), bloodSpireMat);
-    balcony.position.set(0, 0.2, -3);
-    const watcher = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 12), new THREE.MeshStandardMaterial({ color: 0x7688a2, roughness: 0.7 }));
-    watcher.position.set(-1.6, 2.0, -2.6);
-    grpBlood.add(balcony, watcher);
-
-    // --- 7. Lake Crossing Vista (GLSL Mountain Reflection + Shoreline Foam) ---
-    const waterUniforms = { uTime: { value: 0 } };
-    const lakeWater = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 130, 1, 1),
-      new THREE.ShaderMaterial({
-        uniforms: waterUniforms,
-        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `
-          uniform float uTime; varying vec2 vUv;
-          float ridgeProfile(float x) {
-            float p1 = exp(-pow((x - 0.30) * 6.5, 2.0)) * 0.26;
-            float p2 = exp(-pow((x - 0.44) * 7.8, 2.0)) * 0.21;
-            float p3 = exp(-pow((x - 0.62) * 6.0, 2.0)) * 0.31;
-            float p4 = exp(-pow((x - 0.76) * 6.8, 2.0)) * 0.24;
-            return p1 + p2 + p3 + p4 + 0.04 * sin(x * 38.0);
-          }
-          void main(){
-            float dRip = sin(vUv.y * 110.0 - uTime * 2.4 + vUv.x * 24.0) * 0.0055
-                       + sin(vUv.x * 78.0 + uTime * 1.8 - vUv.y * 42.0) * 0.004;
-            vec2 ruv = vec2(vUv.x + dRip, vUv.y);
-
-            // Sky gradient reflection
-            float fresnel = smoothstep(0.05, 0.96, vUv.y);
-            vec3 deepCol = vec3(0.06, 0.16, 0.26);
-            vec3 skyRef = mix(vec3(0.68, 0.80, 0.88), vec3(0.20, 0.42, 0.66), smoothstep(0.15, 0.95, vUv.y));
-            vec3 col = mix(deepCol, skyRef, fresnel * 0.82);
-
-            // Reflected mountain silhouettes + snow caps shimmering across water
-            float mH = ridgeProfile(ruv.x);
-            float refY = 1.0 - vUv.y;
-            float inMtn = smoothstep(mH + 0.02, mH - 0.01, refY - 0.05);
-            float snowLine = smoothstep(mH * 0.56, mH * 0.78, refY - 0.05);
-            vec3 mtnRefCol = mix(vec3(0.11, 0.18, 0.27), vec3(0.76, 0.84, 0.90), snowLine * 0.85);
-            col = mix(col, mtnRefCol, inMtn * 0.62 * smoothstep(0.0, 0.55, 1.0 - vUv.y));
-
-            // Multi-octave specular sunlit ripples
-            float w = sin(vUv.x * 72.0 + uTime * 2.4) * 0.5 + sin(vUv.y * 105.0 - uTime * 1.8) * 0.5;
-            float sunTrack = exp(-pow((vUv.x - 0.52) * 5.2, 2.0));
-            col += vec3(0.95, 0.92, 0.80) * smoothstep(0.58, 0.98, w) * sunTrack * 0.36;
-            col += vec3(0.32, 0.48, 0.62) * smoothstep(0.62, 1.0, w) * 0.18;
-
-            // Gentle shoreline foam where beach meets lake
-            float foamWave = sin(vUv.x * 46.0 + uTime * 1.4) * 0.008;
-            float foam = smoothstep(0.495 + foamWave, 0.525 + foamWave, vUv.y) * smoothstep(0.56, 0.528, vUv.y);
-            col = mix(col, vec3(0.86, 0.92, 0.95), foam * 0.52);
-
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `,
-      }),
-    );
-    lakeWater.rotation.x = -Math.PI * 0.5;
-    lakeWater.position.y = -0.2;
-    const beach = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 14),
-      new THREE.MeshStandardMaterial({ color: 0xa49678, roughness: 0.94 }),
-    );
-    beach.rotation.x = -Math.PI * 0.5;
-    beach.position.set(0, 0.0, -7.8);
-    grpLake.add(lakeWater, beach);
-
-    // Multi-ridge snow-capped mountains matching the reflection shader profile
-    const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x26394c, roughness: 0.86 });
-    const midMtnMat = new THREE.MeshStandardMaterial({ color: 0x1b2b3b, roughness: 0.9 });
-    [
-      [-30, 18, -42, 15, farMtnMat], [-12, 15, -39, 13, midMtnMat],
-      [10, 22, -44, 16, farMtnMat], [28, 17, -40, 14, midMtnMat],
-      [-20, 11, -34, 11, midMtnMat], [22, 12, -35, 11, midMtnMat],
-    ].forEach(([lx, lh, lz, lr, mat]) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(lr, lh, 7), mat);
-      m.position.set(lx, lh * 0.45 - 0.5, lz);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(lr * 0.46, lh * 0.45, 7), snowMat);
-      cap.position.set(lx, lh * 0.71 - 0.5, lz);
-      grpLake.add(m, cap);
-    });
-
-    // Shoreline boulders & swaying reeds
-    const boulderMat = new THREE.MeshStandardMaterial({ color: 0x5c5b56, roughness: 0.92 });
-    const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c6e3b, roughness: 0.8, side: THREE.DoubleSide });
-    for (const [bx, bz, bs] of [[-13, -3.4, 0.9], [-6.5, -2.8, 0.65], [7.8, -3.2, 0.85], [14, -4.0, 1.1]]) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(bs, 0), boulderMat);
-      rock.scale.set(1.4, 0.68, 1.1);
-      rock.position.set(bx, bs * 0.25, bz);
-      grpLake.add(rock);
-    }
-    const lakeReeds = [];
-    for (let i = 0; i < 24; i++) {
-      const reed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9 + (i % 3) * 0.35, 0.04), reedMat);
-      const rx = (i < 12 ? -12 + i * 0.55 : 6.5 + (i - 12) * 0.55);
-      reed.position.set(rx, 0.4, -2.8 - (i % 3) * 0.45);
-      grpLake.add(reed);
-      lakeReeds.push(reed);
-    }
-
-    const lakeRiders = riders.clone();
-    lakeRiders.position.set(-10, 0.05, -7);
-    grpLake.add(lakeRiders);
-
-    // --- 8. Golden Radiant Triforce ---
-    const triforce = new THREE.Group();
-    const triMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffd54f, metalness: 0.94, roughness: 0.14, clearcoat: 1.0,
-      emissive: 0xffa800, emissiveIntensity: 0.68,
-    });
-    const triShape = new THREE.Shape();
-    triShape.moveTo(0, 1.05); triShape.lineTo(-1.12, -0.9); triShape.lineTo(1.12, -0.9); triShape.closePath();
-    const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 3 });
-    triGeo.center();
-    const tTop = new THREE.Mesh(triGeo, triMat); tTop.position.set(0, 1.02, 0);
-    const tL = new THREE.Mesh(triGeo, triMat); tL.position.set(-1.12, -0.94, 0);
-    const tR = new THREE.Mesh(triGeo, triMat); tR.position.set(1.12, -0.94, 0);
-    const triGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.5, 9.5),
-      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffd970, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
-    triGlow.position.z = -0.35;
-    triforce.add(triGlow, tTop, tL, tR);
-    grpTriforce.add(triforce);
-
-    // --- 9. Grand Castle Throne Hall (Marble Check, Stained Glass, Chandeliers) ---
-    const hallFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 42),
-      new THREE.MeshStandardMaterial({ map: makeMarbleFloorTextures(), roughness: 0.22, metalness: 0.14 }),
-    );
-    hallFloor.rotation.x = -Math.PI * 0.5;
-    const carpet = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.05, 36), new THREE.MeshStandardMaterial({ color: 0x7b1820, roughness: 0.78 }));
-    carpet.position.set(0, 0.03, -6);
-    const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd9b258, metalness: 0.85, roughness: 0.24 });
-    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 36), goldTrimMat); trimL.position.set(-1.58, 0.035, -6);
-    const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 36), goldTrimMat); trimR.position.set(1.58, 0.035, -6);
-    grpHall.add(hallFloor, carpet, trimL, trimR);
-
-    // Back wall frame & ribbed gothic columns + overhead arches + crimson-gold banners
-    const hallStoneMat = new THREE.MeshStandardMaterial({ color: 0x46413c, roughness: 0.76 });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 17), new THREE.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.88 }));
-    backWall.position.set(0, 8.5, -20.6);
-    grpHall.add(backWall);
-
-    const bannerMat = new THREE.MeshStandardMaterial({ color: 0x7c1b22, roughness: 0.82, side: THREE.DoubleSide });
-    const hallFlames = [];
-    for (let i = 0; i < 6; i++) {
-      const z = -i * 4.5 + 4;
-      for (const sx of [-7.8, 7.8]) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 14.5, 12), hallStoneMat);
-        col.position.set(sx, 7.25, z);
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.8, 1.7), hallStoneMat);
-        plinth.position.set(sx, 0.4, z);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.6), hallStoneMat);
-        cap.position.set(sx, 14.3, z);
-        grpHall.add(col, plinth, cap);
-
-        // Crimson-gold royal banner on inner face of alternating pillars
-        if (i % 2 === 1) {
-          const b = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 4.2), bannerMat);
-          b.position.set(sx + (sx < 0 ? 0.72 : -0.72), 9.2, z);
-          b.rotation.y = sx < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-          const bRod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 1.28), goldTrimMat);
-          bRod.position.set(sx + (sx < 0 ? 0.72 : -0.72), 11.35, z);
-          grpHall.add(b, bRod);
-        }
-
-        // Wall torch brazier
-        if (i % 2 === 0) {
-          const tx = sx + (sx < 0 ? 0.78 : -0.78);
-          const bowl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.36, 8), goldTrimMat);
-          bowl.rotation.x = Math.PI; bowl.position.set(tx, 4.4, z);
-          const flame = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.75, 1.05),
-            new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffb347, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
-          );
-          flame.position.set(tx, 4.88, z);
-          grpHall.add(bowl, flame);
-          hallFlames.push({ mesh: flame, base: 4.88, phase: i * 1.7 + (sx > 0 ? 2 : 0) });
-        }
-      }
-      // Ribbed gothic arch spanning across the nave
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(7.8, 0.28, 8, 28, Math.PI), hallStoneMat);
-      arch.position.set(0, 12.2, z);
-      grpHall.add(arch);
-    }
-
-    // Cathedral stained-glass lancet windows (center Triforce + flanking amber/sapphire)
-    const sgSideTex = makeStainedGlassTexture(0);
-    const sgCenterTex = makeStainedGlassTexture(1);
-    for (const [wx, tex, wScale] of [[-4.8, sgSideTex, 2.8], [0, sgCenterTex, 3.6], [4.8, sgSideTex, 2.8]]) {
-      const win = new THREE.Mesh(
-        new THREE.PlaneGeometry(wScale, 12.8),
-        new THREE.MeshBasicMaterial({ map: tex }),
-      );
-      win.position.set(wx, 7.6, -20.1);
-      grpHall.add(win);
-
-      // Diagonal tinted stained-glass light shaft streaming onto the marble floor
-      const shaft = new THREE.Mesh(
-        new THREE.PlaneGeometry(wScale * 1.15, 17),
-        new THREE.MeshBasicMaterial({
-          color: wx === 0 ? 0xffdf88 : 0x8cb8e8,
-          transparent: true, opacity: wx === 0 ? 0.14 : 0.09,
-          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-        }),
-      );
-      shaft.position.set(wx * 0.72, 4.2, -13.5);
-      shaft.rotation.x = -0.78;
-      grpHall.add(shaft);
-    }
-
-    // Hanging golden chandeliers with flickering warm candle flames
-    const hallChandeliers = [];
-    for (const cz of [0.5, -6.5, -13.5]) {
-      const ch = new THREE.Group();
-      ch.position.set(0, 9.8, cz);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.2, 6), goldTrimMat);
-      chain.position.y = 2.6;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.10, 8, 24), goldTrimMat);
-      ring.rotation.x = Math.PI * 0.5;
-      const hub = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), goldTrimMat);
-      ch.add(chain, ring, hub);
-
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const cx = Math.cos(a) * 1.55, czOff = Math.sin(a) * 1.55;
-        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 5), goldTrimMat);
-        spoke.position.set(cx * 0.5, 0, czOff * 0.5);
-        spoke.rotation.z = Math.PI * 0.5; spoke.rotation.y = -a;
-        const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.7 }));
-        candle.position.set(cx, 0.24, czOff);
-        const cFlame = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.34, 0.46),
-          new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffd27a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
-        );
-        cFlame.position.set(cx, 0.56, czOff);
-        ch.add(spoke, candle, cFlame);
-        hallFlames.push({ mesh: cFlame, base: 0.56, phase: k * 0.9 + cz });
-      }
-      const chLight = new THREE.PointLight(0xffb85c, 24, 20);
-      chLight.position.y = -0.5;
-      ch.add(chLight);
-      grpHall.add(ch);
-      hallChandeliers.push({ grp: ch, light: chLight, phase: cz });
-    }
-
-    const hallCrest = triforce.clone();
-    hallCrest.scale.setScalar(0.55);
-    hallCrest.position.set(0, 6.4, -18.5);
-    grpHall.add(hallCrest);
-
-    // --- 10. Courage & The Gleaming Blade ---
-    const swordGrp = new THREE.Group();
-    const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(-0.18, 0); bladeShape.lineTo(0.18, 0);
-    bladeShape.lineTo(0.13, 3.8); bladeShape.lineTo(0, 4.6); bladeShape.lineTo(-0.13, 3.8); bladeShape.closePath();
-    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
-    bladeGeo.center();
-    const bladeMesh = new THREE.Mesh(bladeGeo, new THREE.MeshPhysicalMaterial({ color: 0xd8e4f0, metalness: 0.96, roughness: 0.14, clearcoat: 1.0 }));
-    bladeMesh.position.y = 1.6;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 0.28), new THREE.MeshStandardMaterial({ color: 0x3a4864, metalness: 0.85, roughness: 0.25 }));
-    guard.position.y = -0.68;
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x1d2b44, roughness: 0.6 }));
-    hilt.position.y = -1.25;
-    const glint = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 3.2),
-      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
-    glint.position.set(0.05, 2.9, 0.25);
-    swordGrp.add(bladeMesh, guard, hilt, glint);
-    swordGrp.rotation.z = -0.32;
-    grpSword.add(swordGrp);
-
-    // --- 11. Cyan Underground Shrine ---
-    const shFloor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x0b1622, roughness: 0.6 }));
-    shFloor.rotation.x = -Math.PI * 0.5;
-    grpShrine.add(shFloor);
-    for (const sx of [-4.5, 4.5]) {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10, 0.4), new THREE.MeshStandardMaterial({ color: 0x102030, roughness: 0.5 }));
-      panel.position.set(sx, 5, -12);
-      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0x38d8ff }));
-      rune.position.set(sx, 5.2, -11.6);
-      const r2 = rune.clone(); r2.position.y = 7.4;
-      grpShrine.add(panel, rune, r2);
-    }
-    const shrineMist = new THREE.Mesh(new THREE.PlaneGeometry(38, 12), new THREE.MeshBasicMaterial({ map: bokehTex, color: 0x4ca8cc, transparent: true, opacity: 0.22, depthWrite: false }));
-    shrineMist.position.set(0, 1.5, -8);
-    grpShrine.add(shrineMist);
-
-    // --- 13. Title Backdrop Glow ---
-    const titleSpot = new THREE.Mesh(
-      new THREE.PlaneGeometry(46, 26),
-      new THREE.MeshBasicMaterial({ map: bokehTex, color: 0x1d5866, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
-    titleSpot.position.set(0, 0, -14);
-    grpTitle.add(titleSpot);
-
-    // =========================================================================
-    // REAL-TIME WEB AUDIO API ORCHESTRAL TRAILER SCORE
-    // =========================================================================
-    class TrailerAudio {
-      constructor() {
-        this.ctx = null; this.enabled = false; this.lastStep = -1; this.curShot = 0;
-        this.master = null; this.padOscs = []; this.padFilter = null;
-        this.noise = null;
-      }
-      enable() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          const ctx = new AC();
-          this.ctx = ctx;
-          const comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = -10; comp.ratio.value = 6;
-          this.master = ctx.createGain(); this.master.gain.value = 0.72;
-          comp.connect(this.master); this.master.connect(ctx.destination);
-
-          // Lush orchestral hall impulse
-          const len = Math.floor(ctx.sampleRate * 2.8);
-          const ir = ctx.createBuffer(2, len, ctx.sampleRate);
-          for (let ch = 0; ch < 2; ch++) {
-            const d = ir.getChannelData(ch);
-            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
-          }
-          const rev = ctx.createConvolver(); rev.buffer = ir;
-          const revG = ctx.createGain(); revG.gain.value = 0.42;
-          rev.connect(revG); revG.connect(comp);
-
-          this.bgm = ctx.createGain(); this.bgm.gain.value = 0.44;
-          this.bgm.connect(comp); this.bgm.connect(rev);
-          this.sfx = ctx.createGain(); this.sfx.gain.value = 0.78;
-          this.sfx.connect(comp); this.sfx.connect(rev);
-
-          const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-          const nd = nb.getChannelData(0);
-          for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-          this.noise = nb;
-
-          this.padFilter = ctx.createBiquadFilter();
-          this.padFilter.type = 'lowpass'; this.padFilter.frequency.value = 540;
-          this.padFilter.connect(this.bgm);
-
-          [38, 50, 57, 62, 65].forEach((m, i) => {
-            const o = ctx.createOscillator();
-            o.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
-            o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
-            o.detune.value = (i - 2) * 7;
-            const g = ctx.createGain(); g.gain.value = 0.08;
-            o.connect(g); g.connect(this.padFilter); o.start();
-            this.padOscs.push(o);
-          });
-        }
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-        this.enabled = true;
-        this.master.gain.setTargetAtTime(0.72, this.ctx.currentTime, 0.1);
-        return true;
-      }
-      disable() {
-        this.enabled = false;
-        if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
-        return false;
-      }
-      toggle() { return this.enabled ? this.disable() : this.enable(); }
-      _hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-      _braam(notes = [38, 45, 50], amp = 0.28, dur = 2.4) {
-        const ctx = this.ctx, t0 = ctx.currentTime;
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass';
-        f.frequency.setValueAtTime(140, t0); f.frequency.exponentialRampToValueAtTime(1600, t0 + 0.18);
-        f.frequency.exponentialRampToValueAtTime(190, t0 + dur);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.1);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        f.connect(g); g.connect(this.sfx);
-        notes.forEach((m, i) => {
-          const o = ctx.createOscillator(); o.type = 'sawtooth';
-          o.frequency.value = this._hz(m); o.detune.value = (i - 1) * 9;
-          o.connect(f); o.start(t0); o.stop(t0 + dur + 0.1);
-        });
-      }
-      _timpani(amp = 0.42) {
-        const ctx = this.ctx, t0 = ctx.currentTime;
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(118, t0); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.18);
-        g.gain.setValueAtTime(amp, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.72);
-        o.connect(g); g.connect(this.bgm); o.start(t0); o.stop(t0 + 0.75);
-      }
-      _harp(m, amp = 0.13, dur = 2.2) {
-        const ctx = this.ctx, t0 = ctx.currentTime;
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.type = 'triangle'; o.frequency.value = this._hz(m);
-        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        o.connect(g); g.connect(this.bgm); o.start(t0); o.stop(t0 + dur + 0.05);
-      }
-      update(t, shotId, playing) {
-        if (!this.enabled || !this.ctx || !playing) return;
-        const now = this.ctx.currentTime;
-        if (shotId !== this.curShot) {
-          this.curShot = shotId;
-          // Iconic cinematic shot chords & hits
-          const chords = {
-            1: [38, 50, 57, 62, 69], 2: [43, 50, 55, 59, 62], 3: [38, 45, 50, 57, 62],
-            4: [36, 42, 48, 54, 60], 5: [33, 39, 45, 51, 57], 6: [38, 45, 50, 53, 57],
-            7: [43, 50, 55, 59, 67], 8: [46, 53, 58, 62, 65], 9: [38, 45, 50, 54, 57],
-            10: [50, 57, 62, 66, 69], 11: [36, 43, 48, 51, 55], 12: [38, 45, 50, 57, 62],
-            13: [38, 50, 54, 57, 62],
-          };
-          const ch = chords[shotId] || chords[1];
-          this.padOscs.forEach((o, i) => o.frequency.setTargetAtTime(this._hz(ch[i]), now, 0.45));
-          this.padFilter.frequency.setTargetAtTime(shotId === 8 || shotId === 10 || shotId === 13 ? 1900 : (shotId === 4 || shotId === 5 ? 420 : 880), now, 0.5);
-
-          if (shotId === 4 || shotId === 5 || shotId === 12) this._braam([33, 40, 45], 0.34, 2.8);
-          if (shotId === 10 || shotId === 13) this._braam([38, 45, 50, 54], 0.36, 3.2);
-          if (shotId === 8) [62, 66, 69, 74, 78, 81].forEach((n, idx) => setTimeout(() => { if (this.enabled) this._harp(n, 0.14, 2.6); }, idx * 140));
-        }
-
-        // Dynamic pulse per act
-        const stepDur = shotId >= 7 && shotId <= 11 ? 0.46 : 0.92;
-        const step = Math.floor(t / stepDur);
-        if (step !== this.lastStep) {
-          this.lastStep = step;
-          if (shotId === 1 || shotId === 3 || shotId === 7 || shotId === 8) {
-            const notes = shotId === 8 ? [62, 66, 69, 74] : [62, 69, 65, 74];
-            this._harp(notes[step % 4], 0.08, 2.0);
-          }
-          if (shotId === 4 || shotId === 9 || shotId === 10 || shotId === 11) {
-            this._timpani(shotId === 10 ? 0.42 : 0.28);
-          }
-        }
-      }
-    }
+    const { updateWorld } = buildWorld(scene);
     const audio = new TrailerAudio();
 
-    // =========================================================================
-    // SCENE & HUD RENDERER
-    // =========================================================================
     function getShot(t) {
       for (const s of SHOTS) if (t >= s.t0 && t < s.t1) return s;
       return SHOTS[SHOTS.length - 1];
     }
 
-    function renderAt(t) {
-      const s = getShot(t);
-      const p = Math.max(0, Math.min(1, (t - s.t0) / Math.max(0.01, s.t1 - s.t0)));
-      ALL_GRPS.forEach((g) => { g.visible = false; });
-
-      skyUniforms.uTime.value = t;
-      skyUniforms.uMoonMix.value = s.id === 4 ? 1.0 : 0.0;
-      skyUniforms.uCloudMix.value = s.id === 5 || s.id === 6 || s.id === 13 ? 0.15 : 0.65;
-
-      // Ambient particles
-      const pa = pGeo.attributes.position.array;
-      for (let i = 0; i < P_COUNT; i++) {
-        pa[i * 3 + 1] += 0.008 * pSpd[i];
-        if (pa[i * 3 + 1] > 18) pa[i * 3 + 1] = -0.5;
-      }
-      pGeo.attributes.position.needsUpdate = true;
-      particles.visible = s.id !== 5 && s.id !== 6;
-      pMat.color.setHex(s.id === 3 ? 0xc2f299 : (s.id === 4 ? 0xff5a3c : (s.id === 11 ? 0x52e0ff : 0xffe49e)));
-
-      if (s.id === 1) {
-        grpAlpine.visible = true;
-        skyUniforms.uTop.value.setHex(0x1b2d3c); skyUniforms.uMid.value.setHex(0x4b6a7c); skyUniforms.uBot.value.setHex(0xa8bec9);
-        scene.fog.color.setHex(0x708b99); scene.fog.density = 0.022;
-        mistSheets.forEach((m, i) => { m.position.x = Math.sin(t * 0.25 + i) * 6; });
-        camera.position.set(Math.sin(t * 0.18) * 3.5, 4.2 + p * 1.4, 12 - p * 4.5);
-        camera.lookAt(0, 5.2, -26);
-      } else if (s.id === 2) {
-        grpField.visible = true;
-        skyUniforms.uTop.value.setHex(0x3b6fa2); skyUniforms.uMid.value.setHex(0x88b4cc); skyUniforms.uBot.value.setHex(0xd4e2c2);
-        scene.fog.color.setHex(0x9ab8b4); scene.fog.density = 0.012;
-        riders.position.set(0, 0.2, -2 - p * 16);
-        camera.position.set(2.5 - p * 1.5, 3.2, 6 - p * 14);
-        camera.lookAt(-6, 3.0, -32);
-      } else if (s.id === 3) {
-        grpForest.visible = true;
-        skyUniforms.uTop.value.setHex(0x0c1a10); skyUniforms.uMid.value.setHex(0x243b24); skyUniforms.uBot.value.setHex(0x1a2818);
-        scene.fog.color.setHex(0x182618); scene.fog.density = 0.036;
-        forestRayUniforms.uTime.value = t;
-        spirits.children.forEach((sp, i) => { sp.position.y = Math.abs(Math.sin(t * 2.2 + i)) * 0.25; });
-        forestRays.forEach((r, i) => { r.rotation.z = -0.34 + Math.sin(t * 0.4 + i) * 0.025; });
-        camera.position.set(-2 + p * 4.5, 2.4, 6.5 - p * 3.8);
-        camera.lookAt(0, 2.2, -9);
-      } else if (s.id === 4) {
-        grpBlood.visible = true;
-        skyUniforms.uTop.value.setHex(0x120406); skyUniforms.uMid.value.setHex(0x4a1012); skyUniforms.uBot.value.setHex(0x180508);
-        scene.fog.color.setHex(0x26080a); scene.fog.density = 0.025;
-        camera.position.set(-1.5 + p * 2.2, 2.6, 5.2 - p * 1.4);
-        camera.lookAt(2.4, 4.6, -18);
-      } else if (s.id === 5 || s.id === 6) {
-        skyUniforms.uTop.value.setHex(0x020204); skyUniforms.uMid.value.setHex(0x050508); skyUniforms.uBot.value.setHex(0x020204);
-        scene.fog.color.setHex(0x020204); scene.fog.density = 0.04;
-        camera.position.set(0, 2, 10); camera.lookAt(0, 2, 0);
-      } else if (s.id === 7) {
-        grpLake.visible = true;
-        waterUniforms.uTime.value = t;
-        skyUniforms.uTop.value.setHex(0x285685); skyUniforms.uMid.value.setHex(0x7ca2be); skyUniforms.uBot.value.setHex(0xcbd8df);
-        scene.fog.color.setHex(0x88a8bc); scene.fog.density = 0.011;
-        lakeRiders.position.x = -12 + p * 22;
-        lakeRiders.position.y = 0.05 + Math.abs(Math.sin(t * 9.5)) * 0.14;
-        lakeRiders.rotation.z = Math.sin(t * 9.5) * 0.03;
-        lakeReeds.forEach((rd, i) => { rd.rotation.z = Math.sin(t * 2.1 + i * 0.7) * 0.12; });
-        camera.position.set(-2 + p * 4, 2.6, 12.5);
-        camera.lookAt(lakeRiders.position.x * 0.4, 1.8, -12);
-      } else if (s.id === 8) {
-        grpTriforce.visible = true;
-        skyUniforms.uTop.value.setHex(0x09080c); skyUniforms.uMid.value.setHex(0x1c140e); skyUniforms.uBot.value.setHex(0x090705);
-        scene.fog.color.setHex(0x100c08); scene.fog.density = 0.025;
-        triforce.rotation.y = Math.sin(t * 0.9) * 0.65;
-        triforce.position.y = 0.25 + Math.sin(t * 1.8) * 0.2;
-        camera.position.set(0, 0.4, 8.8 - p * 1.8);
-        camera.lookAt(0, 0.2, 0);
-      } else if (s.id === 9) {
-        grpHall.visible = true;
-        skyUniforms.uTop.value.setHex(0x1c1a18); skyUniforms.uMid.value.setHex(0x3a342e); skyUniforms.uBot.value.setHex(0x161412);
-        scene.fog.color.setHex(0x282420); scene.fog.density = 0.022;
-        hallFlames.forEach((f) => {
-          const fl = 0.85 + Math.sin(t * 14.0 + f.phase) * 0.15 + Math.cos(t * 23.0 + f.phase) * 0.08;
-          f.mesh.scale.set(fl, 0.9 + fl * 0.25, 1);
-        });
-        hallChandeliers.forEach((c) => {
-          c.grp.rotation.z = Math.sin(t * 0.65 + c.phase) * 0.015;
-          c.light.intensity = 22 + Math.sin(t * 11.0 + c.phase) * 3.5;
-        });
-        camera.position.set(0, 3.6, 10 - p * 6);
-        camera.lookAt(0, 3.8, -18);
-      } else if (s.id === 10) {
-        grpSword.visible = true;
-        skyUniforms.uTop.value.setHex(0x30485e); skyUniforms.uMid.value.setHex(0x7c8e9e); skyUniforms.uBot.value.setHex(0x2c363e);
-        scene.fog.color.setHex(0x4a5e6e); scene.fog.density = 0.018;
-        swordGrp.rotation.z = -0.58 + p * 0.46;
-        swordGrp.rotation.y = -0.4 + p * 0.7;
-        camera.position.set(1.2 - p * 0.8, 1.4, 7.2 - p * 1.8);
-        camera.lookAt(0, 1.6, 0);
-      } else if (s.id === 11) {
-        grpShrine.visible = true;
-        skyUniforms.uTop.value.setHex(0x040d18); skyUniforms.uMid.value.setHex(0x0c2434); skyUniforms.uBot.value.setHex(0x040c14);
-        scene.fog.color.setHex(0x081a28); scene.fog.density = 0.03;
-        camera.position.set(Math.sin(t * 0.6) * 2.4, 3.4, 8 - p * 4.5);
-        camera.lookAt(0, 4.0, -12);
-      } else if (s.id === 12) {
-        grpBlood.visible = t < 116;
-        skyUniforms.uTop.value.setHex(0x020306); skyUniforms.uMid.value.setHex(0x0b1218); skyUniforms.uBot.value.setHex(0x020306);
-        scene.fog.color.setHex(0x04060a); scene.fog.density = 0.032;
-        camera.position.set(0, 2.2, 8.5 - p * 2);
-        camera.lookAt(0, 2.2, -10);
-      } else {
-        grpTitle.visible = true;
-        skyUniforms.uTop.value.setHex(0x020608); skyUniforms.uMid.value.setHex(0x06161c); skyUniforms.uBot.value.setHex(0x010304);
-        scene.fog.color.setHex(0x02080a); scene.fog.density = 0.025;
-        camera.position.set(0, 0, 10); camera.lookAt(0, 0, -12);
-      }
-
-      renderer.render(scene, camera);
-      drawHUD(t, s, p);
-    }
-
     function drawHUD(t, s, p) {
       hctx.clearRect(0, 0, W, H);
+      // 2.39:1 Anamorphic cinema letterbox bars
       const barH = Math.round(H * 0.11);
       hctx.fillStyle = '#000';
       hctx.fillRect(0, 0, W, barH);
@@ -1258,7 +249,8 @@
         const a = Math.sin(Math.min(1, (t - 1.2) / 3.2) * Math.PI);
         hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
         hctx.fillStyle = '#f4f7fa';
-        hctx.font = `600 ${Math.round(H * 0.055)}px Georgia, serif`;
+        hctx.shadowColor = 'rgba(0,0,0,0.65)'; hctx.shadowBlur = 16;
+        hctx.font = `600 ${Math.round(H * 0.052)}px Georgia, serif`;
         hctx.fillText('PURE CODE CINEMA', W / 2, H * 0.51);
         hctx.restore();
       }
@@ -1266,26 +258,13 @@
         const a = Math.sin(Math.min(1, (t - 5.0) / 3.6) * Math.PI);
         hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
         hctx.fillStyle = '#f6f2e8';
-        hctx.font = `600 ${Math.round(H * 0.048)}px Georgia, serif`;
+        hctx.shadowColor = 'rgba(0,0,0,0.65)'; hctx.shadowBlur = 16;
+        hctx.font = `600 ${Math.round(H * 0.046)}px Georgia, serif`;
         hctx.fillText('THE LEGEND TRIBUTE', W / 2, H * 0.51);
         hctx.restore();
       }
 
-      // Dark evil prophecy visual flash (Shot 5)
-      if (s.id === 5) {
-        const a = Math.min(1, p * 2.2) * (1 - Math.max(0, (p - 0.72) / 0.28));
-        hctx.save(); hctx.globalAlpha = a * 0.9;
-        hctx.fillStyle = '#060303';
-        hctx.fillRect(0, barH, W, H - barH * 2);
-        // Glowing red eyes inside darkness
-        hctx.fillStyle = '#e62218';
-        hctx.shadowColor = '#ff2200'; hctx.shadowBlur = 32;
-        hctx.beginPath(); hctx.ellipse(W * 0.46, H * 0.47, 16, 7, 0.2, 0, Math.PI * 2); hctx.fill();
-        hctx.beginPath(); hctx.ellipse(W * 0.54, H * 0.47, 16, 7, -0.2, 0, Math.PI * 2); hctx.fill();
-        hctx.restore();
-      }
-
-      // Subtitles matching the official Japanese trailer
+      // Official Japanese subtitles
       for (const sub of SUBTITLES) {
         if (t >= sub.t0 && t <= sub.t1) {
           const a = Math.min(1, (t - sub.t0) / 0.35) * Math.min(1, (sub.t1 - t) / 0.35);
@@ -1312,12 +291,17 @@
 
       // Shot 13 Metallic Gold/Silver Title Logo Sweep + Release Date
       if (t >= 123.5 && t <= 132.5) {
+        const lp = (t - 123.5) / 9.0;
         const a = Math.min(1, (t - 123.5) / 1.4) * Math.min(1, (132.5 - t) / 1.0);
         hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
-        const grad = hctx.createLinearGradient(W * 0.3, H * 0.38, W * 0.7, H * 0.58);
-        grad.addColorStop(0, '#9e8855'); grad.addColorStop(0.5, '#fff3c4'); grad.addColorStop(1, '#7c6a42');
+        const sweep = W * (0.15 + lp * 0.7);
+        const grad = hctx.createLinearGradient(sweep - W * 0.25, H * 0.36, sweep + W * 0.25, H * 0.58);
+        grad.addColorStop(0, '#8d7644');
+        grad.addColorStop(0.45, '#fff6cc');
+        grad.addColorStop(0.55, '#ffffff');
+        grad.addColorStop(1, '#756139');
         hctx.fillStyle = grad;
-        hctx.shadowColor = 'rgba(110, 210, 220, 0.35)'; hctx.shadowBlur = 24;
+        hctx.shadowColor = 'rgba(110, 210, 220, 0.42)'; hctx.shadowBlur = 26;
         hctx.font = `600 ${Math.round(H * 0.03)}px Georgia, serif`;
         hctx.fillText('THE LEGEND OF', W / 2, H * 0.39);
         hctx.font = `700 ${Math.round(H * 0.145)}px Georgia, serif`;
@@ -1331,6 +315,7 @@
         const a = Math.min(1, (t - 133.0) / 0.8);
         hctx.save(); hctx.globalAlpha = a; hctx.textAlign = 'center';
         hctx.fillStyle = '#f2e8cf';
+        hctx.shadowColor = 'rgba(0,0,0,0.8)'; hctx.shadowBlur = 16;
         hctx.font = `600 ${Math.round(H * 0.068)}px "Noto Serif CJK JP", serif`;
         hctx.fillText('2027年4月29日(木・祝)', W / 2, H * 0.48);
         hctx.font = `500 ${Math.round(H * 0.034)}px "Noto Serif CJK JP", serif`;
@@ -1340,8 +325,22 @@
       }
     }
 
+    function renderAt(t) {
+      const s = getShot(t);
+      const p = Math.max(0, Math.min(1, (t - s.t0) / Math.max(0.01, s.t1 - s.t0)));
+      gradePass.uniforms.uTime.value = t;
+      // Smooth cinema cut fades at shot boundaries
+      const edgeIn = Math.min(1, (t - s.t0) / 0.35);
+      const edgeOut = Math.min(1, (s.t1 - t) / 0.35);
+      gradePass.uniforms.uFade.value = 1.0 - Math.min(edgeIn, edgeOut);
+
+      updateWorld(t, s, p, camera, bloomPass, gradePass.uniforms);
+      composer.render();
+      drawHUD(t, s, p);
+    }
+
     // =========================================================================
-    // UI & LOOP
+    // UI & ANIMATION LOOP
     // =========================================================================
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');

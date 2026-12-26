@@ -1,0 +1,13 @@
+{
+  "name": "git-code-movie-v2-threejs-proto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Three.js WebGL + Toon Shader + PostProcessing prototype for 星屑ブロウル ～虚空の使者～ v2",
+  "scripts": {
+    "dev": "npx --yes serve ."
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

@@ -457,7 +457,7 @@
     <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
     <div id="cutBadge" aria-hidden="true">
-      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V8 (SHOT 01/41) &bull;</span>
+      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V9 (SHOT 01/41) &bull;</span>
       <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
@@ -558,8 +558,8 @@
       buildCutRoyalSanctum,
       buildCutHyruleTribes,
       buildCutBattleMontage,
-    } from './cuts_montage_batch4.js?v=7.0';
-    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=8.0';
+    } from './cuts_montage_batch4.js?v=9.0';
+    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=9.0';
 
     // Exact 2:18 (138.0s) 42-Shot Fast-Cut Montage Timeline aligned 1-to-1 with official trailer acts, cards, blackouts & audio
     const SHOT_TIMELINE = [
@@ -1125,7 +1125,7 @@ ${d.en}` }));
       if (shot.idx !== activeShotIdx) {
         activeShotIdx = shot.idx;
         if (cutBadgeKicker) {
-          cutBadgeKicker.textContent = `3D VFX V8 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
+          cutBadgeKicker.textContent = `3D VFX V9 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
         }
         cutBadgeTitle.textContent = shot.label;
 
@@ -1160,6 +1160,29 @@ ${d.en}` }));
 
       // Update active 3D world with the current montage shotMode camera & character choreography
       cut.update(t, localP, camera, shot.mode);
+
+      // Deterministic kinetic camera micro-shake synced to trailer impact / explosion / sword-clash SFX beats
+      if (playing && !isScrubbing && !shot.blackout) {
+        const IMPACT_HITS = [
+          [30.85, 0.45, 0.10], [43.40, 0.40, 0.14], [52.80, 0.55, 0.18],
+          [55.80, 0.50, 0.16], [57.60, 0.45, 0.14], [105.40, 0.45, 0.12],
+          [118.45, 0.55, 0.20], [122.50, 0.55, 0.22], [123.35, 0.35, 0.14],
+          [124.55, 0.40, 0.16], [134.00, 0.50, 0.12],
+        ];
+        let sx = 0, sy = 0;
+        for (const [ht, dur, amp] of IMPACT_HITS) {
+          const dtHit = t - ht;
+          if (dtHit >= 0 && dtHit < dur) {
+            const env = Math.pow(1 - dtHit / dur, 2.0) * amp;
+            sx += Math.sin(dtHit * 68.0) * env;
+            sy += Math.cos(dtHit * 83.0) * env * 0.72;
+          }
+        }
+        if (sx !== 0 || sy !== 0) {
+          camera.position.x += sx;
+          camera.position.y += sy;
+        }
+      }
       composer.render();
 
       // Update opening homage studio logos, mid-trailer intertitles & 2:16-2:18 end slate

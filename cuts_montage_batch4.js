@@ -253,7 +253,7 @@ export function buildCutAncientTomeChamber(renderer) {
 
   return {
     id: 14,
-    audioKey: 'bloodmoon',
+    audioKey: 'tome',
     title: '古書の厄災とロウソク壇',
     label: '14 古書の厄災とロウソク壇',
     subtitle: '揺らめくロウソクの灯りに浮かぶ厄災の古書・扉の隙間から覗く瞳',
@@ -564,7 +564,7 @@ export function buildCutRoyalSanctum(renderer) {
 
   return {
     id: 15,
-    audioKey: 'hero',
+    audioKey: 'sanctum',
     title: 'ハイラル王宮と聖三角の古書',
     label: '15 ハイラル王宮と聖三角の古書',
     subtitle: 'ゼルダの手のひらの聖炎・光り輝くトライフォース古書・王宮玉座の間',
@@ -847,7 +847,7 @@ export function buildCutHyruleTribes(renderer) {
 
   return {
     id: 16,
-    audioKey: 'badlands',
+    audioKey: 'tribes',
     title: 'ハイラル諸種族とオカリナ',
     label: '16 ハイラル諸種族とオカリナ',
     subtitle: 'ゴロン族・天空を駆けるリト族・1:43 澄んだオカリナを吹くリンク',
@@ -1139,7 +1139,7 @@ export function buildCutBattleMontage(renderer) {
 
   return {
     id: 17,
-    audioKey: 'ruins',
+    audioKey: 'battle',
     title: '勇気の剣・光の弓・高速剣戟',
     label: '17 勇気の剣・光の弓・高速剣戟',
     subtitle: '廃墟で剣を構えるリンク・光を射るゼルダ・魔物襲撃と黒騎士との高速剣戟',

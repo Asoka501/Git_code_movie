@@ -409,6 +409,10 @@ export class AmbienceEngine {
         crag:      { wind: 0.46, water: 0.04, rumble: 0.38 },
         sky:       { wind: 0.44, water: 0.12, rumble: 0.12 },
         title:     { wind: 0.18, water: 0.02, rumble: 0.16 },
+        tome:      { wind: 0.04, water: 0.01, rumble: 0.16 },
+        sanctum:   { wind: 0.05, water: 0.02, rumble: 0.06 },
+        tribes:    { wind: 0.28, water: 0.05, rumble: 0.18 },
+        battle:    { wind: 0.24, water: 0.02, rumble: 0.14 },
       };
       const p = profiles[cutKey] || profiles.hyrule;
       this.windGain.gain.setTargetAtTime(p.wind, now, 0.55);
@@ -416,10 +420,16 @@ export class AmbienceEngine {
       this.rumbleGain.gain.setTargetAtTime(p.rumble, now, 0.55);
     }
 
-    // Quiet ambience slightly during dramatic pre-finale silence (1:59 - 2:02.5)
-    if (t >= 119.0 && t < 122.4) {
-      this.windGain.gain.setTargetAtTime(0.08, now, 0.12);
-      this.rumbleGain.gain.setTargetAtTime(0.06, now, 0.12);
+    // Duck ambience cleanly during all 4 theatrical blackout pauses (0:44, 0:51, 1:01, 1:59-2:02)
+    const inBlackout =
+      (t >= 43.8 && t < 45.2) ||
+      (t >= 50.4 && t < 52.6) ||
+      (t >= 60.6 && t < 63.6) ||
+      (t >= 119.3 && t < 122.5);
+    if (inBlackout) {
+      this.windGain.gain.setTargetAtTime(0.03, now, 0.10);
+      this.waterGain.gain.setTargetAtTime(0.01, now, 0.10);
+      this.rumbleGain.gain.setTargetAtTime(0.05, now, 0.10);
     }
 
     // Gentle fade on 2:16.6 - 2:18.0 end slate

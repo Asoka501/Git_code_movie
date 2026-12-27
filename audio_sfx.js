@@ -28,8 +28,8 @@ export class SfxEngine {
       { t: 6.4,    fn: () => this._eagleCry(0.14) },                         // Alpine valley eagle cry
       { t: 13.0,   fn: () => this._horseGallop(6, 0.14) },                   // Distant Hyrule plains riders
       { t: 28.0,   fn: () => this._thunder(0.32, 3.2) },                     // Gathering storm before shift
-      { t: 30.15,  fn: () => this._subBoom(44, 0.72, 2.6) },                 // Huge shift impact ("is changing")
-      { t: 32.2,   fn: () => this._horseGallop(8, 0.22) },                   // Waterfall gorge three riders
+      { t: 28.9,   fn: () => this._horseGallop(8, 0.22) },                   // Waterfall gorge three riders (0:28-0:30)
+      { t: 30.85,  fn: () => this._subBoom(44, 0.74, 2.6) },                 // Blood Moon shift impact ("is changing")
       { t: 36.4,   fn: () => this._subBoom(42, 0.62, 2.2) },                 // Blood moon pulse
       { t: 43.4,   fn: () => this._subBoom(38, 0.80, 3.0) },                 // Massive impact after "rises from the deep"
       { t: 48.2,   fn: () => this._riser(3.6, 0.36) },                       // 3.6s tension riser into "will be lost"
@@ -49,14 +49,15 @@ export class SfxEngine {
       { t: 97.2,   fn: () => this._swordClash(0.38) },                       // Battle clash
       { t: 101.8,  fn: () => this._horseGallop(8, 0.24) },                   // Charging cavalry
       { t: 105.4,  fn: () => { this._lightning(0.54); this._beastRoar(0.48, 2.4); } }, // Crag lightning + beast roar!
-      { t: 111.0,  fn: () => { this._lightning(0.48); this._beastRoar(0.42, 2.2); } }, // Second beast roar
-      { t: 114.5,  fn: () => this._bowDrawAndLoose(0.46) },                  // 1:55 Zelda bow draw & arrow whistle!
-      { t: 115.6,  fn: () => this._riser(3.1, 0.40) },                       // Climactic sky riser into silence cut
-      { t: 118.85, fn: () => this._subBoom(36, 0.72, 1.8) },                 // Sudden drop impact -> silence
+      { t: 109.3,  fn: () => this._holyShimmer(0.22, 2.2) },                 // Zora's Domain crystalline water shimmer
+      { t: 115.25, fn: () => this._bowDrawAndLoose(0.48) },                  // 1:55 Zelda bow draw & arrow whistle!
+      { t: 116.2,  fn: () => this._riser(3.0, 0.40) },                       // Climactic sky riser into silence cut
+      { t: 118.45, fn: () => { this._lightning(0.52); this._beastRoar(0.46, 1.4); } }, // 1:58 Beast flash lightning & roar
+      { t: 119.25, fn: () => this._subBoom(36, 0.74, 1.8) },                 // Sudden drop impact -> 1:59 blackout silence
       { t: 121.6,  fn: () => this._reverseWhoosh(0.95, 0.46) },              // Reverse whoosh into finale
       { t: 122.5,  fn: () => { this._explosion(0.82, 3.0); this._warHorn(0.42, 3.2); this._swordClash(0.42); } }, // "And so it begins" -> FINALE LAUNCH!
       { t: 123.1,  fn: () => this._rapidSwordFlurry(0.44) },                 // 2:03-2:05 High-speed Link vs Dark Knight sword flurry!
-      { t: 125.6,  fn: () => this._forgedRing(0.28, 3.4) },                  // Golden 3D Title metallic ring
+      { t: 126.05, fn: () => this._forgedRing(0.32, 3.6) },                  // Golden 3D Title metallic ring (2:06)
       { t: 134.0,  fn: () => { this._subBoom(40, 0.84, 3.6); this._forgedRing(0.32, 3.6); } }, // Final emblem slam!
     ];
   }

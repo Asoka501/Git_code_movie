@@ -18,8 +18,8 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=4.1';
-import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=4.1';
+} from './materials_vfx.js?v=5.0';
+import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=5.0';
 
 // --- Helper: Translucent Scrolling GLSL Waterfall Curtain ---
 export function createWaterfallCurtain(width, height, color = new THREE.Color(0x7ee8ff), opacity = 0.55) {

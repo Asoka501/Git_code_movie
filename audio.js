@@ -432,7 +432,7 @@ export class TrailerAudio {
     if (cutKey !== this.curCut) {
       this.curCut = cutKey;
 
-      // Tailored harmonic voicings for all 8 chronological 3D cuts
+      // Tailored harmonic voicings for all 13 chronological 3D cuts
       const stringChords = {
         alpine:    [38, 45, 50, 57, 64], // Cut 01: Dsus2/A open soaring alpine dawn
         hyrule:    [43, 50, 55, 59, 62], // Cut 02: Gmaj7 noble Hyrule Kingdom vista
@@ -440,8 +440,13 @@ export class TrailerAudio {
         waterfall: [40, 47, 52, 56, 63], // Cut 04: Emaj9 lush gorge waterfall & riders
         bloodmoon: [36, 43, 48, 51, 55], // Cut 05: Cm(b9) ominous crimson Blood Moon
         ruins:     [33, 40, 45, 48, 52], // Cut 06: Am9 tragic smoldering castle ruins
-        shrine:    [36, 43, 50, 55, 60], // Cut 07: Csus2 flooded subterranean water sanctuary
-        sky:       [46, 53, 58, 62, 69], // Cut 08: Bbmaj9 soaring golden sky islands
+        hero:      [41, 48, 53, 57, 64], // Cut 07: Fmaj9 dawn hope & hooded traveler
+        badlands:  [38, 45, 50, 56, 62], // Cut 08: Dmaj7(#11) mystical bioluminescent grotto
+        lava:      [34, 41, 46, 49, 53], // Cut 09: Bbm(b9) volcanic Demon King throne
+        shrine:    [36, 43, 50, 55, 60], // Cut 10: Csus2 flooded subterranean water sanctuary
+        crag:      [35, 42, 47, 50, 56], // Cut 11: Bm(b6) stormy twilight beast crag
+        sky:       [46, 53, 58, 62, 69], // Cut 12: Bbmaj9 soaring golden sky islands
+        title:     [43, 50, 55, 62, 67], // Cut 13: G5/Gmaj triumphant forged title finale!
       };
       const choirChords = {
         alpine:    [57, 62, 66, 69],
@@ -450,8 +455,13 @@ export class TrailerAudio {
         waterfall: [56, 59, 64, 68],
         bloodmoon: [48, 51, 55, 61],
         ruins:     [52, 57, 60, 64],
+        hero:      [57, 60, 64, 69],
+        badlands:  [54, 57, 62, 66],
+        lava:      [46, 49, 53, 59],
         shrine:    [55, 60, 64, 67],
+        crag:      [47, 50, 54, 59],
         sky:       [58, 62, 65, 70],
+        title:     [59, 62, 67, 74],
       };
 
       const sc = stringChords[cutKey] || stringChords.hyrule;
@@ -466,28 +476,31 @@ export class TrailerAudio {
         pair.forEach((o) => o.frequency.setTargetAtTime(hz, now, 0.70));
       });
 
-      const isEpic = cutKey === 'sky' || cutKey === 'bloodmoon';
-      const isBright = cutKey === 'alpine' || cutKey === 'hyrule' || cutKey === 'sky' || cutKey === 'waterfall';
-      this.strGain.gain.setTargetAtTime(isEpic ? 0.60 : 0.48, now, 0.6);
-      this.strFilter.frequency.setTargetAtTime(isBright ? 760 : cutKey === 'bloodmoon' ? 430 : 520, now, 0.6);
+      const isEpic = cutKey === 'sky' || cutKey === 'bloodmoon' || cutKey === 'lava' || cutKey === 'crag' || cutKey === 'title';
+      const isBright = cutKey === 'alpine' || cutKey === 'hyrule' || cutKey === 'hero' || cutKey === 'sky' || cutKey === 'waterfall' || cutKey === 'title';
+      const isDark = cutKey === 'bloodmoon' || cutKey === 'lava' || cutKey === 'crag';
+      this.strGain.gain.setTargetAtTime(cutKey === 'title' ? 0.66 : isEpic ? 0.58 : 0.48, now, 0.6);
+      this.strFilter.frequency.setTargetAtTime(cutKey === 'title' ? 880 : isBright ? 760 : isDark ? 420 : 520, now, 0.6);
       this.choirGain.gain.setTargetAtTime(
-        (cutKey === 'shrine' || cutKey === 'sky' || cutKey === 'bloodmoon') ? 0.48 : 0.30,
+        cutKey === 'title' ? 0.58
+          : (cutKey === 'shrine' || cutKey === 'sky' || cutKey === 'bloodmoon' || cutKey === 'lava') ? 0.48
+          : 0.30,
         now,
         0.7
       );
 
       this.windGain.gain.setTargetAtTime(
-        (cutKey === 'alpine' || cutKey === 'sky') ? 0.42
-          : (cutKey === 'hyrule' || cutKey === 'bloodmoon' || cutKey === 'ruins') ? 0.24
-          : 0.06,
+        (cutKey === 'alpine' || cutKey === 'sky' || cutKey === 'crag' || cutKey === 'hero') ? 0.38
+          : (cutKey === 'hyrule' || cutKey === 'bloodmoon' || cutKey === 'ruins' || cutKey === 'lava' || cutKey === 'badlands') ? 0.22
+          : 0.05,
         now,
         0.5
       );
       this.waterGain.gain.setTargetAtTime(
         cutKey === 'waterfall' ? 0.44
           : cutKey === 'shrine' ? 0.36
-          : cutKey === 'deku' ? 0.14
-          : 0.03,
+          : (cutKey === 'deku' || cutKey === 'badlands') ? 0.14
+          : 0.02,
         now,
         0.5
       );
@@ -516,21 +529,48 @@ export class TrailerAudio {
         this._timpani(36, 0.42, 2.6);
         this._timpani(36, 0.34, 2.2, 1.8);
         this._horn(48, 0.18, 2.8, 0.3);
-        this._horn(49, 0.17, 3.0, 2.6); // Ominous Phrygian b2 tension
+        this._horn(49, 0.17, 3.0, 2.6);
       } else if (cutKey === 'ruins') {
         this._timpani(33, 0.32, 2.8);
         this._piano(69, 0.15, 4.0, 0.4);
         this._piano(64, 0.14, 3.8, 1.7);
         this._piano(60, 0.15, 4.2, 3.1);
+      } else if (cutKey === 'hero') {
+        this._timpani(41, 0.28, 2.2);
+        this._horn(53, 0.15, 1.8, 0.3);
+        this._horn(60, 0.18, 2.6, 1.9);
+        [65, 69, 72, 76, 81].forEach((n, idx) => this._harp(n, 0.12, 3.2, idx * 0.15));
+      } else if (cutKey === 'badlands') {
+        [62, 66, 69, 74, 78, 81].forEach((n, idx) => this._harp(n, 0.11, 3.4, idx * 0.14));
+        this._piano(78, 0.14, 3.6, 1.1);
+      } else if (cutKey === 'lava') {
+        this._timpani(34, 0.46, 2.8);
+        this._timpani(34, 0.38, 2.4, 1.4);
+        this._horn(46, 0.20, 3.2, 0.2);
+        this._horn(47, 0.18, 3.2, 2.4);
       } else if (cutKey === 'shrine') {
         this._timpani(36, 0.26, 2.4);
         [60, 67, 72, 74, 79].forEach((n, idx) => this._harp(n, 0.12, 3.4, idx * 0.15));
+      } else if (cutKey === 'crag') {
+        this._timpani(35, 0.44, 2.5);
+        this._timpani(42, 0.34, 2.2, 1.5);
+        this._horn(47, 0.19, 2.4, 0.3);
+        this._horn(50, 0.18, 2.6, 2.2);
       } else if (cutKey === 'sky') {
         this._timpani(46, 0.36, 2.5);
         this._horn(58, 0.15, 1.4, 0.2);
         this._horn(65, 0.18, 1.6, 1.5);
         this._horn(70, 0.20, 3.4, 3.0);
         [70, 74, 77, 82, 86].forEach((n, idx) => this._harp(n, 0.13, 3.5, 3.1 + idx * 0.13));
+      } else if (cutKey === 'title') {
+        // Grand heroic theatrical brass + timpani + golden harp climax!
+        this._timpani(43, 0.48, 3.2);
+        this._timpani(38, 0.36, 2.6, 1.8);
+        this._timpani(43, 0.46, 3.8, 3.4);
+        this._horn(55, 0.18, 1.6, 0.2);
+        this._horn(62, 0.21, 1.9, 1.6);
+        this._horn(67, 0.24, 4.2, 3.3);
+        [67, 71, 74, 79, 83, 86].forEach((n, idx) => this._harp(n, 0.14, 4.0, 3.4 + idx * 0.12));
       }
     }
 
@@ -545,18 +585,24 @@ export class TrailerAudio {
         waterfall: [76, 80, 83, 80, 76, 71],
         bloodmoon: [67, 68, 63, 60, 67, 61],
         ruins:     [69, 64, 60, 64, 67, 60],
+        hero:      [72, 76, 81, 79, 76, 72],
+        badlands:  [74, 78, 81, 86, 81, 78],
+        lava:      [65, 66, 61, 58, 65, 61],
         shrine:    [79, 84, 74, 86, 79, 72],
+        crag:      [71, 74, 78, 74, 71, 67],
         sky:       [82, 86, 89, 86, 81, 86],
+        title:     [79, 83, 86, 91, 86, 79],
       };
       const seq = motifs[cutKey] || motifs.hyrule;
+      const darkSoft = cutKey === 'bloodmoon' || cutKey === 'lava' || cutKey === 'crag';
       if (step % 2 === 0) {
-        this._piano(seq[step % seq.length], cutKey === 'bloodmoon' ? 0.09 : 0.11, 3.4);
+        this._piano(seq[step % seq.length], darkSoft ? 0.09 : 0.11, 3.4);
       } else {
-        this._harp(seq[(step + 2) % seq.length], cutKey === 'bloodmoon' ? 0.07 : 0.09, 2.8);
+        this._harp(seq[(step + 2) % seq.length], darkSoft ? 0.07 : 0.09, 2.8);
       }
     }
 
-    if (cutKey === 'shrine' || cutKey === 'waterfall') {
+    if (cutKey === 'shrine' || cutKey === 'waterfall' || cutKey === 'badlands') {
       const drip = Math.floor(t / 1.55);
       if (drip !== this.lastDrip) {
         this.lastDrip = drip;

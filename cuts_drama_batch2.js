@@ -21,9 +21,9 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=4.1';
-import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=4.1';
-import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=4.1';
+} from './materials_vfx.js?v=5.0';
+import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=5.0';
+import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=5.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -31,7 +31,7 @@ function sHash(n) {
 }
 
 // --- Natural Non-Masonry Weathered Rock / Carved Sculpture Material ---
-function createNaturalCarvedRockMaterial({
+export function createNaturalCarvedRockMaterial({
   baseColor = new THREE.Color(0x6c7270),
   mossColor = new THREE.Color(0x285420),
   mossStrength = 0.55,
@@ -83,7 +83,7 @@ function createNaturalCarvedRockMaterial({
 }
 
 // --- Shared Volumetric Animated GLSL Flame Tongue ---
-function createFireFlames(width, height, seed = 0) {
+export function createFireFlames(width, height, seed = 0) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -172,7 +172,7 @@ function createFireFlames(width, height, seed = 0) {
 }
 
 // --- Shared Rising Dark Volumetric Smoke Plume with Fire-Lit Underside ---
-function createSmokePlume(width, height, seed = 0) {
+export function createSmokePlume(width, height, seed = 0) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,

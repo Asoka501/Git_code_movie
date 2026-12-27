@@ -19,7 +19,7 @@ import {
   createWindGrassField,
   createBokehParticles,
 } from './materials_vfx.js?v=5.0';
-import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=5.0';
+import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=7.0';
 
 // --- Helper: Translucent Scrolling GLSL Waterfall Curtain ---
 export function createWaterfallCurtain(width, height, color = new THREE.Color(0x7ee8ff), opacity = 0.55) {
@@ -400,6 +400,69 @@ export function buildCutWaterShrine(renderer) {
   oculusRay.rotation.x = 0.14;
   scene.add(oculusRay);
 
+  // --- 1:49-1:51 Zora Royal Guard & Aquatic Domain Figures Standing by the Mirror Pool ---
+  const zoraSkinMat = new THREE.MeshStandardMaterial({ color: 0x3b8eb8, roughness: 0.24, metalness: 0.36 });
+  const zoraBellyMat = new THREE.MeshStandardMaterial({ color: 0xcbe8f6, roughness: 0.30, metalness: 0.18 });
+  const zoraArmorMat = new THREE.MeshStandardMaterial({ color: 0xd8ecf6, roughness: 0.18, metalness: 0.88 });
+  const zoraFigures = [];
+  const zoraSpecs = [
+    { x: -3.2, z: -2.0, rotY:  0.42, sc: 1.08, ph: 0.0 },
+    { x:  3.4, z: -4.2, rotY: -0.48, sc: 1.05, ph: 1.7 },
+    { x:  0.0, z: -7.5, rotY:  0.00, sc: 1.16, ph: 3.1 },
+  ];
+  for (const zs of zoraSpecs) {
+    const zGrp = new THREE.Group();
+    zGrp.position.set(zs.x, 0.14, zs.z);
+    zGrp.rotation.y = zs.rotY;
+    zGrp.scale.setScalar(zs.sc);
+
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.075, 1.02, 12), zoraSkinMat);
+      leg.position.set(s * 0.16, 0.51, 0);
+      zGrp.add(leg);
+    }
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.82, 14), zoraSkinMat);
+    torso.position.y = 1.38;
+    const chestPlate = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), zoraBellyMat);
+    chestPlate.scale.set(0.88, 1.25, 0.72);
+    chestPlate.position.set(0, 1.40, 0.08);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20), zoraArmorMat);
+    collar.rotation.x = Math.PI * 0.5;
+    collar.position.y = 1.76;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), zoraSkinMat);
+    head.scale.set(0.85, 1.08, 1.02);
+    head.position.set(0, 2.02, 0.02);
+    const crestCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.12, -0.02),
+      new THREE.Vector3(0, 2.18, -0.42),
+      new THREE.Vector3(0, 1.82, -0.78),
+    ]);
+    const headFin = new THREE.Mesh(new THREE.TubeGeometry(crestCurve, 12, 0.095, 10, false), zoraSkinMat);
+    const tailFluke = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 4), zoraArmorMat);
+    tailFluke.position.set(0, 1.72, -0.88);
+    tailFluke.rotation.x = -Math.PI * 0.58;
+    zGrp.add(torso, chestPlate, collar, head, headFin, tailFluke);
+
+    for (const s of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.62, 6, 10), zoraSkinMat);
+      arm.position.set(s * 0.30, 1.40, 0.04);
+      arm.rotation.z = s * 0.16;
+      const finBlade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.16), cyanRuneMat);
+      finBlade.position.set(s * 0.36, 1.32, -0.05);
+      zGrp.add(arm, finBlade);
+    }
+
+    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 2.95, 8), zoraArmorMat);
+    spear.position.set(0.42, 1.52, 0.12);
+    spear.rotation.z = -0.06;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 4), cyanRuneMat);
+    tip.position.set(0.51, 3.05, 0.12);
+    zGrp.add(spear, tip);
+
+    scene.add(zGrp);
+    zoraFigures.push({ grp: zGrp, ph: zs.ph });
+  }
+
   // --- 1,600 Rising Bioluminescent Cyan Shrine Motes ---
   const motes = createBokehParticles({
     count: 1600,
@@ -423,13 +486,13 @@ export function buildCutWaterShrine(renderer) {
     audioKey: 'shrine',
     title: '蒼き地下神殿・水の聖域',
     label: '07 蒼き地下神殿・水の聖域',
-    subtitle: '鏡面の水床に映る黒曜石の列柱・脈動する古代ルーンと聖三角',
+    subtitle: '鏡面の水床に映る黒曜石の列柱・ゾーラ族と浮遊する聖三角',
     scene,
     fov: 35,
     bloomStrength: 0.62,
     gradeTint: new THREE.Vector3(0.92, 1.02, 1.08),
     vignette: 0.44,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'triforce') {
       waterFloor.material.uniforms.time.value = t * 0.48;
       obsidianMat.userData.uTime.value = t;
       pillarMat.userData.uTime.value = t;
@@ -437,14 +500,29 @@ export function buildCutWaterShrine(renderer) {
       motes.material.uniforms.uTime.value = t;
 
       for (const wf of waterfallCurtains) wf.material.uniforms.uTime.value = t;
+      for (const zf of zoraFigures) {
+        zf.grp.visible = shotMode === 'zora_domain';
+        zf.grp.position.y = 0.14 + Math.sin(t * 2.1 + zf.ph) * 0.04;
+      }
 
       // Gentle breathing pulse on cyan runes & levitating Triforce
       cyanRuneMat.emissiveIntensity = 2.6 + Math.sin(t * 2.6) * 0.75;
       triforceGrp.position.y = 4.35 + Math.sin(t * 1.8) * 0.22;
       triforceGrp.rotation.y = Math.sin(t * 0.55) * 0.28;
 
-      // Symmetrical low-angle Kubrick/Villeneuve push just above the mirror water surface
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'zora_domain') {
+        // 1:49-1:51 Zora Tribe & Aquatic Waterfall Domain showcase
+        camera.position.set(
+          THREE.MathUtils.lerp(-2.2, 2.2, ease),
+          THREE.MathUtils.lerp(1.85, 2.25, ease),
+          THREE.MathUtils.lerp(6.8, 3.2, ease)
+        );
+        camera.lookAt(0, THREE.MathUtils.lerp(1.9, 2.2, ease), -6.5);
+        return;
+      }
+
+      // Symmetrical low-angle Kubrick/Villeneuve push just above the mirror water surface
       const camZ = THREE.MathUtils.lerp(20.5, 4.5, ease);
       const camY = THREE.MathUtils.lerp(1.42, 2.35, ease);
       const camX = Math.sin(ease * Math.PI) * 0.65;
@@ -851,7 +929,7 @@ export function buildCutSkyIslands(renderer) {
     bloomStrength: 0.30,
     gradeTint: new THREE.Vector3(1.05, 1.00, 0.94),
     vignette: 0.36,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'islands') {
       sky.material.uniforms.uTime.value = t;
       cloudSea.material.uniforms.uTime.value = t;
       skyGrass.material.uniforms.uTime.value = t;
@@ -863,8 +941,19 @@ export function buildCutSkyIslands(renderer) {
         isl.mesh.position.y = isl.baseY + Math.sin(t * 0.45 + isl.phase) * 0.55;
       }
 
-      // Epic orbiting crane push through the ruined pillars toward the cliffside Master Sword & broken ring
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'silence_altar') {
+        // 1:59-2:02.5 Dramatic pre-finale silence push on the cliffside Master Sword & golden sea of clouds
+        camera.position.set(
+          THREE.MathUtils.lerp(-1.4, 0.8, ease),
+          THREE.MathUtils.lerp(2.5, 3.1, ease),
+          THREE.MathUtils.lerp(2.2, -3.2, ease)
+        );
+        camera.lookAt(-0.4, THREE.MathUtils.lerp(2.6, 3.4, ease), -18.0);
+        return;
+      }
+
+      // Epic orbiting crane push through the ruined pillars toward the cliffside Master Sword & broken ring
       const camX = THREE.MathUtils.lerp(4.4, -1.6, ease);
       const camZ = THREE.MathUtils.lerp(8.5, -1.2, ease);
       const camY = THREE.MathUtils.lerp(2.4, 3.8, ease);

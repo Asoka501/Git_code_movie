@@ -22,8 +22,8 @@ import {
   createWindGrassField,
   createBokehParticles,
 } from './materials_vfx.js?v=5.0';
-import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=5.0';
-import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=5.0';
+import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=7.0';
+import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=7.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -243,7 +243,7 @@ export function createSmokePlume(width, height, seed = 0) {
 }
 
 // --- Shared Articulated 3D Mounted Horse & Hooded Rider (Refined Organic Proportions) ---
-function createMountedRider({ scale = 1.0, horseColor = 0x2b1e16, cloakColor = 0x162b22, phase = 0 }) {
+export function createMountedRider({ scale = 1.0, horseColor = 0x2b1e16, cloakColor = 0x162b22, phase = 0 }) {
   const root = new THREE.Group();
   const horseMat = new THREE.MeshStandardMaterial({
     color: horseColor,
@@ -623,7 +623,7 @@ export function buildCutAlpineCloudSea(renderer) {
     bloomStrength: 0.34,
     gradeTint: new THREE.Vector3(1.03, 1.00, 0.97),
     vignette: 0.32,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'glide') {
       sky.material.uniforms.uTime.value = t;
       cloudSea.material.uniforms.uTime.value = t;
       cloudSeaUpper.material.uniforms.uTime.value = t * 1.2 + 5.0;
@@ -645,6 +645,16 @@ export function buildCutAlpineCloudSea(renderer) {
       }
 
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'peaks_high') {
+        camera.position.set(
+          THREE.MathUtils.lerp(10.0, -4.0, ease),
+          THREE.MathUtils.lerp(42.5, 37.0, ease),
+          THREE.MathUtils.lerp(48.0, 14.0, ease)
+        );
+        camera.lookAt(0.0, THREE.MathUtils.lerp(33.5, 30.5, ease), -145.0);
+        return;
+      }
+
       const camX = THREE.MathUtils.lerp(-14.0, 5.5, ease);
       const camY = THREE.MathUtils.lerp(33.5, 41.0, ease);
       const camZ = THREE.MathUtils.lerp(82.0, 26.0, ease);
@@ -973,7 +983,7 @@ export function buildCutForestWaterfall(renderer) {
     bloomStrength: 0.40,
     gradeTint: new THREE.Vector3(0.95, 1.04, 1.01),
     vignette: 0.36,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'wide') {
       sky.material.uniforms.uTime.value = t;
       river.material.uniforms.time.value = t * 0.62;
       ferns.material.uniforms.uTime.value = t;
@@ -1009,8 +1019,19 @@ export function buildCutForestWaterfall(renderer) {
         rr.ring.material.opacity = (1.0 - pulse) * 0.40;
       });
 
-      // Elevated cinematic river overlook framing riders + mirror reflection cleanly above subtitles
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'riders_ford') {
+        // Closer low river tracking shot across the splashing silhouettes
+        camera.position.set(
+          THREE.MathUtils.lerp(-3.2, 2.6, ease),
+          THREE.MathUtils.lerp(2.1, 2.5, ease),
+          THREE.MathUtils.lerp(11.4, 8.8, ease)
+        );
+        camera.lookAt(THREE.MathUtils.lerp(-0.4, 2.2, ease), 2.1, -4.0);
+        return;
+      }
+
+      // Elevated cinematic river overlook framing riders + mirror reflection cleanly above subtitles
       const camX = THREE.MathUtils.lerp(-7.6, -1.2, ease);
       const camY = THREE.MathUtils.lerp(3.4, 4.0, ease);
       const camZ = THREE.MathUtils.lerp(18.5, 14.5, ease);
@@ -1358,7 +1379,7 @@ export function buildCutBloodMoon(renderer) {
     bloomStrength: 0.54,
     gradeTint: new THREE.Vector3(1.07, 0.90, 0.90),
     vignette: 0.44,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'balcony') {
       sky.material.uniforms.uTime.value = t;
       bloodMoonMat.uniforms.uTime.value = t;
       embers.material.uniforms.uTime.value = t;
@@ -1371,8 +1392,18 @@ export function buildCutBloodMoon(renderer) {
         mr.mesh.position.x = mr.baseX + Math.sin(t * 0.14 * mr.spd + mr.ph) * 7.5;
       }
 
-      // Framed slightly further back & balanced pitch so BOTH royal figures AND colossal Blood Moon read cleanly!
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'moon_rise') {
+        camera.position.set(
+          THREE.MathUtils.lerp(-2.2, 1.2, ease),
+          THREE.MathUtils.lerp(3.6, 5.2, ease),
+          THREE.MathUtils.lerp(9.2, 5.0, ease)
+        );
+        camera.lookAt(0.4, THREE.MathUtils.lerp(11.0, 14.2, ease), -52.0);
+        return;
+      }
+
+      // Framed slightly further back & balanced pitch so BOTH royal figures AND colossal Blood Moon read cleanly!
       const camX = THREE.MathUtils.lerp(0.60, -0.30, ease);
       const camY = THREE.MathUtils.lerp(2.45, 2.85, ease);
       const camZ = THREE.MathUtils.lerp(13.2, 8.8, ease);
@@ -1746,7 +1777,7 @@ export function buildCutRuinedCastle(renderer) {
     bloomStrength: 0.50,
     gradeTint: new THREE.Vector3(1.03, 0.97, 0.96),
     vignette: 0.42,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'statue') {
       sky.material.uniforms.uTime.value = t;
       embers.material.uniforms.uTime.value = t;
 
@@ -1760,6 +1791,25 @@ export function buildCutRuinedCastle(renderer) {
       }
 
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'flames_close') {
+        camera.position.set(
+          THREE.MathUtils.lerp(5.8, 2.6, ease),
+          THREE.MathUtils.lerp(1.65, 2.25, ease),
+          THREE.MathUtils.lerp(5.2, 0.4, ease)
+        );
+        camera.lookAt(THREE.MathUtils.lerp(-1.5, 0.6, ease), 2.8, -11.5);
+        return;
+      }
+      if (shotMode === 'ember_surge') {
+        camera.position.set(
+          THREE.MathUtils.lerp(-2.2, 2.8, ease),
+          THREE.MathUtils.lerp(1.2, 3.6, ease),
+          THREE.MathUtils.lerp(2.8, -1.8, ease)
+        );
+        camera.lookAt(0.3, THREE.MathUtils.lerp(4.4, 6.2, ease), -11.0);
+        return;
+      }
+
       const camX = THREE.MathUtils.lerp(-4.6, 1.0, ease);
       const camY = THREE.MathUtils.lerp(2.25, 2.85, ease);
       const camZ = THREE.MathUtils.lerp(11.6, 4.8, ease);

@@ -573,6 +573,150 @@ export function buildCutHyruleCastle(renderer) {
   });
   scene.add(pollen);
 
+  // --- Link & Zelda Twin Mounted Riders Galloping Across Hyrule Meadow (0:10-0:16) ---
+  const createMeadowRider = ({ horseCol, maneCol, cloakCol, tunicCol, hairCol, hasSword = false, hasHood = false }) => {
+    const root = new THREE.Group();
+    const hMat = new THREE.MeshStandardMaterial({ color: horseCol, roughness: 0.50, metalness: 0.08 });
+    const mMat = new THREE.MeshStandardMaterial({ color: maneCol, roughness: 0.80 });
+    const cMat = new THREE.MeshStandardMaterial({ color: cloakCol, roughness: 0.78, side: THREE.DoubleSide });
+    const tMat = new THREE.MeshStandardMaterial({ color: tunicCol, roughness: 0.76 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.52 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8c4a0, roughness: 0.65 });
+    const tackMat = new THREE.MeshStandardMaterial({ color: 0x3b2616, roughness: 0.55, metalness: 0.22 });
+
+    const body = new THREE.Group();
+    body.position.y = 1.24;
+    root.add(body);
+
+    const barrel = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.0, 10, 16), hMat);
+    barrel.rotation.z = Math.PI * 0.5;
+    barrel.scale.set(1.0, 1.0, 0.82);
+    barrel.castShadow = true;
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12), hMat);
+    chest.position.set(0.48, 0.05, 0);
+    chest.scale.set(1.08, 1.05, 0.84);
+    const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12), hMat);
+    haunch.position.set(-0.52, 0.04, 0);
+    haunch.scale.set(1.15, 1.02, 0.84);
+    body.add(barrel, chest, haunch);
+
+    const neckGrp = new THREE.Group();
+    neckGrp.position.set(0.60, 0.16, 0);
+    const neckCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.22, 0.34, 0),
+      new THREE.Vector3(0.42, 0.68, 0),
+    ]);
+    const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 10, 0.17, 10, false), hMat);
+    neck.scale.set(1.0, 1.0, 0.78);
+    const mane = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, 0.14, 0),
+        new THREE.Vector3(0.08, 0.48, 0),
+        new THREE.Vector3(0.26, 0.76, 0),
+      ]), 8, 0.065, 8, false),
+      mMat
+    );
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0.42, 0.70, 0);
+    headGrp.rotation.z = -1.12;
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.125, 0.44, 12), hMat);
+    muzzle.position.set(0.02, 0.22, 0);
+    const earL = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.15, 6), hMat);
+    earL.position.set(-0.08, -0.02, 0.065);
+    earL.rotation.z = 1.05;
+    const earR = earL.clone();
+    earR.position.z = -0.065;
+    headGrp.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hMat), muzzle, earL, earR);
+    neckGrp.add(neck, mane, headGrp);
+    body.add(neckGrp);
+
+    const tail = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.86, 0.12, 0),
+        new THREE.Vector3(-1.10, -0.14, 0),
+        new THREE.Vector3(-1.24, -0.58, 0),
+      ]), 8, 0.062, 8, false),
+      mMat
+    );
+    body.add(tail);
+
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.14, 0.60), tackMat);
+    saddle.position.y = 0.30;
+    body.add(saddle);
+
+    const legs = [];
+    for (const [lx, lz, lp] of [[0.50, 0.18, 0], [0.50, -0.18, Math.PI], [-0.52, 0.18, Math.PI * 0.65], [-0.52, -0.18, Math.PI * 1.65]]) {
+      const hip = new THREE.Group();
+      hip.position.set(lx, -0.18, lz);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.055, 0.55, 8), hMat);
+      upper.position.y = -0.27;
+      const knee = new THREE.Group();
+      knee.position.y = -0.53;
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.040, 0.53, 8), hMat);
+      lower.position.y = -0.26;
+      const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.10, 8), mMat);
+      hoof.position.y = -0.53;
+      knee.add(lower, hoof);
+      hip.add(upper, knee);
+      body.add(hip);
+      legs.push({ hip, knee, phase: lp });
+    }
+
+    const rider = new THREE.Group();
+    rider.position.set(-0.02, 0.36, 0);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, 0.68, 12), tMat);
+    torso.position.y = 0.36;
+    torso.rotation.z = -0.16;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), skinMat);
+    head.position.set(0.09, 0.84, 0);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10), hairMat);
+    hair.position.set(0.05, 0.87, 0);
+    hair.scale.set(1.15, 1.05, 1.02);
+    rider.add(torso, head, hair);
+
+    if (hasHood) {
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 10), cMat);
+      hood.position.set(0.02, 0.90, 0);
+      hood.rotation.z = 0.42;
+      rider.add(hood);
+    } else {
+      // Flowing princess golden hair streaming behind in the gallop wind
+      const longHair = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 10), hairMat);
+      longHair.position.set(-0.20, 0.72, 0);
+      longHair.rotation.z = -0.82;
+      rider.add(longHair);
+    }
+
+    const cape = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.04, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9), cMat);
+    cape.position.set(-0.30, 0.36, 0);
+    cape.rotation.z = -0.68;
+    cape.rotation.y = Math.PI * 0.5;
+    rider.add(cape);
+
+    if (hasSword) {
+      const sword = createMasterSwordMesh(0.46);
+      sword.position.set(-0.20, 0.32, 0.14);
+      sword.rotation.set(0.28, 0.2, 0.55);
+      rider.add(sword);
+    }
+
+    body.add(rider);
+    root.userData = { body, neckGrp, tail, cape, legs };
+    return root;
+  };
+
+  // Link on chestnut steed (Epona) + Zelda on royal white steed
+  const linkRider = createMeadowRider({
+    horseCol: 0x5c341d, maneCol: 0xdfd3be, cloakCol: 0x1d472c, tunicCol: 0x204d31, hairCol: 0xd8b158, hasSword: true, hasHood: true,
+  });
+  const zeldaRider = createMeadowRider({
+    horseCol: 0xebeef2, maneCol: 0xd8dce2, cloakCol: 0x254b8c, tunicCol: 0x2d5ba4, hairCol: 0xf2cf72, hasSword: false, hasHood: false,
+  });
+  linkRider.scale.setScalar(1.08);
+  zeldaRider.scale.setScalar(1.05);
+  scene.add(linkRider, zeldaRider);
+
   // Exclude high-elevation foreground grass & pollen from lake mirror pass (cuts vertex cost ~50%)
   const origLakeBefore = lake.onBeforeRender;
   lake.onBeforeRender = function (r, s, c, g, m, grp) {
@@ -588,13 +732,13 @@ export function buildCutHyruleCastle(renderer) {
     audioKey: 'hyrule',
     title: 'ハイラル城と大平原',
     label: '02 ハイラル城と大平原',
-    subtitle: '白亜のハイラル城と湖上の大石橋・風に波打つ大草原',
+    subtitle: '白亜のハイラル城と湖上の大石橋・草原を駆けるリンクとゼルダ',
     scene,
     fov: 42,
     bloomStrength: 0.36,
     gradeTint: new THREE.Vector3(1.03, 1.01, 0.97),
     vignette: 0.32,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'castle_wide') {
       sky.material.uniforms.uTime.value = t;
       grass.material.uniforms.uTime.value = t;
       pollen.material.uniforms.uTime.value = t;
@@ -604,8 +748,47 @@ export function buildCutHyruleCastle(renderer) {
         ml.mesh.position.x = ml.baseX + Math.sin(t * 0.12 * ml.speed) * 8.0;
       }
 
-      // Sweeping 3/4 scenic overlook crane push revealing all 9 viaduct arches & full Hyrule Castle spire
+      // Animate twin galloping riders along the sunlit foreground meadow crest
+      const gallopCycle = ((t - 10.0) * 0.11 + 10.0) % 1.0;
+      const riderPairs = [
+        { mesh: linkRider,  x0: 24.0, x1: -2.0, zOff: 22.8, ph: 0.0 },
+        { mesh: zeldaRider, x0: 21.8, x1: -4.4, zOff: 20.6, ph: 1.55 },
+      ];
+      riderPairs.forEach(({ mesh, x0, x1, zOff, ph }) => {
+        const prog = shotMode === 'riders_close' ? THREE.MathUtils.lerp(0.18, 0.68, p) : gallopCycle;
+        const rx = THREE.MathUtils.lerp(x0, x1, prog);
+        const rz = zOff + Math.sin(prog * Math.PI * 1.4) * 1.6;
+        const ry = evalHyruleHeight(rx, rz);
+        const stride = t * 7.8 + ph;
+        mesh.position.set(rx, ry + Math.abs(Math.sin(stride)) * 0.12, rz);
+        mesh.rotation.y = Math.PI + 0.08 * Math.cos(prog * Math.PI * 1.4);
+
+        const ud = mesh.userData;
+        ud.body.rotation.z = Math.sin(stride) * 0.055;
+        ud.neckGrp.rotation.z = Math.sin(stride - 0.5) * 0.09;
+        ud.tail.rotation.z = Math.sin(t * 6.5 + ph) * 0.16;
+        ud.cape.rotation.z = -0.68 + Math.sin(t * 8.2 + ph) * 0.12;
+        for (const leg of ud.legs) {
+          const a = Math.sin(stride + leg.phase);
+          leg.hip.rotation.z = a * 0.58;
+          leg.knee.rotation.z = Math.max(0, -a) * 0.72;
+        }
+      });
+
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'riders_close') {
+        // Low kinetic tracking camera racing alongside Link & Zelda across the windswept plains
+        const midX = (linkRider.position.x + zeldaRider.position.x) * 0.5;
+        const midZ = (linkRider.position.z + zeldaRider.position.z) * 0.5;
+        const camX = midX - THREE.MathUtils.lerp(5.2, 7.0, ease);
+        const camZ = midZ + THREE.MathUtils.lerp(6.8, 5.2, ease);
+        const camY = evalHyruleHeight(camX, camZ) + THREE.MathUtils.lerp(1.55, 2.15, ease);
+        camera.position.set(camX, camY, camZ);
+        camera.lookAt(midX - 0.8, Math.max(linkRider.position.y, zeldaRider.position.y) + 1.55, midZ - 2.0);
+        return;
+      }
+
+      // Sweeping 3/4 scenic overlook crane push revealing riders, 9 viaduct arches & full Hyrule Castle spire
       const camX = THREE.MathUtils.lerp(18.5, 11.5, ease);
       const camZ = THREE.MathUtils.lerp(34.0, 21.5, ease);
       const groundY = evalHyruleHeight(camX, camZ);
@@ -996,6 +1179,107 @@ export function buildCutDekuForest(renderer) {
     fairies.push({ fGrp, lWing, rWing, ...cfg });
   }
 
+  // --- 0:22 Deku Forest Korok Spirits (Leaf-Masked Forest Sprites) ---
+  const korokWoodMat = new THREE.MeshStandardMaterial({ color: 0x7b5636, roughness: 0.88 });
+  const korokLeafMat = new THREE.MeshStandardMaterial({ color: 0x7bc244, roughness: 0.72, side: THREE.DoubleSide });
+  const korokGoldLeafMat = new THREE.MeshStandardMaterial({ color: 0xc2b83e, roughness: 0.72, side: THREE.DoubleSide });
+  const korokEyeMat = new THREE.MeshBasicMaterial({ color: 0x16120c });
+  const koroks = [];
+  const korokSpecs = [
+    { x: -3.2, z: 4.8,  yOff: 0.0, sc: 0.85, rotY:  0.45, float: false, ph: 0.0, gold: false },
+    { x: -2.1, z: 5.5,  yOff: 0.0, sc: 0.72, rotY:  0.22, float: false, ph: 1.4, gold: true  },
+    { x:  3.6, z: 5.2,  yOff: 0.0, sc: 0.80, rotY: -0.52, float: false, ph: 2.6, gold: false },
+    { x: -1.4, z: 4.1,  yOff: 1.5, sc: 0.76, rotY:  0.15, float: true,  ph: 3.8, gold: true  },
+    { x:  2.4, z: -2.6, yOff: 0.0, sc: 0.90, rotY: -0.35, float: false, ph: 5.0, gold: false },
+  ];
+  for (const ks of korokSpecs) {
+    const kGrp = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.20, 0.34, 8, 12), korokWoodMat);
+    body.position.y = 0.44;
+    body.castShadow = true;
+    const twigTop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.24, 6), korokWoodMat);
+    twigTop.position.set(0.04, 0.76, -0.02);
+    twigTop.rotation.z = -0.25;
+    // Iconic maple/oak leaf mask facing forward (+Z)
+    const leafSh = new THREE.Shape();
+    leafSh.moveTo(0, 0.24);
+    leafSh.quadraticCurveTo(0.24, 0.14, 0.22, -0.08);
+    leafSh.quadraticCurveTo(0.10, -0.22, 0, -0.26);
+    leafSh.quadraticCurveTo(-0.10, -0.22, -0.22, -0.08);
+    leafSh.quadraticCurveTo(-0.24, 0.14, 0, 0.24);
+    const mask = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(leafSh, { depth: 0.03, bevelEnabled: false }),
+      ks.gold ? korokGoldLeafMat : korokLeafMat
+    );
+    mask.position.set(0, 0.48, 0.18);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), korokEyeMat);
+    eyeL.position.set(-0.07, 0.52, 0.22);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.07;
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), korokEyeMat);
+    mouth.position.set(0, 0.43, 0.22);
+    // Tiny twig arms
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.24, 6), korokWoodMat);
+    armL.position.set(-0.24, 0.42, 0.04);
+    armL.rotation.z = 1.05;
+    const armR = armL.clone();
+    armR.position.x = 0.24;
+    armR.rotation.z = -1.05;
+    kGrp.add(body, twigTop, mask, eyeL, eyeR, mouth, armL, armR);
+
+    let prop = null;
+    if (ks.float) {
+      prop = new THREE.Group();
+      prop.position.set(0, 0.88, 0);
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.11), korokLeafMat);
+        blade.rotation.x = Math.PI * 0.5;
+        blade.rotation.z = (b / 3) * Math.PI * 2;
+        blade.position.set(Math.cos(blade.rotation.z) * 0.16, 0, Math.sin(blade.rotation.z) * 0.16);
+        prop.add(blade);
+      }
+      kGrp.add(prop);
+    }
+
+    const baseY = evalForestHeight(ks.x, ks.z) + ks.yOff;
+    kGrp.position.set(ks.x, baseY, ks.z);
+    kGrp.rotation.y = ks.rotY;
+    kGrp.scale.setScalar(ks.sc);
+    scene.add(kGrp);
+    koroks.push({ grp: kGrp, prop, baseY, ...ks });
+  }
+
+  // --- 0:24-0:26 Mossy Cave Exit Arch & Warm-Lit Forest Village Huts ---
+  const caveArchGrp = new THREE.Group();
+  caveArchGrp.position.set(-8.5, evalForestHeight(-8.5, 11.5), 11.5);
+  caveArchGrp.rotation.y = 0.48;
+  const caveArchRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 1.35, 9, 18, Math.PI), mossRockMat);
+  caveArchRing.position.y = 1.2;
+  caveArchRing.castShadow = true;
+  caveArchGrp.add(caveArchRing);
+  scene.add(caveArchGrp);
+
+  const villageTimberMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.88 });
+  const villageRoofMat = new THREE.MeshStandardMaterial({ color: 0x263f1e, roughness: 0.90 });
+  const lanternGlowMat = new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffaa38, emissiveIntensity: 3.2 });
+  for (const [hx, hz, sc] of [[-12.8, -4.5, 1.0], [-15.2, -9.2, 1.15], [13.2, -5.8, 0.95]]) {
+    const hy = evalForestHeight(hx, hz);
+    const hut = new THREE.Group();
+    hut.position.set(hx, hy, hz);
+    hut.scale.setScalar(sc);
+    const walls = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 2.2, 8), villageTimberMat);
+    walls.position.y = 1.1;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.9, 8), villageRoofMat);
+    roof.position.y = 3.0;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.16), lanternGlowMat);
+    win.position.set(hx < 0 ? 1.48 : -1.48, 1.25, 0.55);
+    win.rotation.y = hx < 0 ? 1.2 : -1.2;
+    const hutLight = new THREE.PointLight(0xffb448, 4.5, 10, 1.6);
+    hutLight.position.set(hx < 0 ? 2.1 : -2.1, 1.5, 0.8);
+    hut.add(walls, roof, win, hutLight);
+    scene.add(hut);
+  }
+
   // --- 1,800 Floating Golden-Emerald Forest Pollen Spores ---
   const spores = createBokehParticles({
     count: 1800,
@@ -1021,18 +1305,24 @@ export function buildCutDekuForest(renderer) {
     audioKey: 'deku',
     title: '太古のデクの森と聖なる台座',
     label: '03 太古のデクの森と聖なる台座',
-    subtitle: '木漏れ日のゴッドレイ・妖精が舞う退魔の剣とデクの樹',
+    subtitle: '木漏れ日のゴッドレイ・コログと妖精が舞う退魔の剣とデクの樹',
     scene,
     fov: 39,
     bloomStrength: 0.46,
     gradeTint: new THREE.Vector3(0.96, 1.04, 0.96),
     vignette: 0.40,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'pedestal') {
       sky.material.uniforms.uTime.value = t;
       ferns.material.uniforms.uTime.value = t;
       spores.material.uniforms.uTime.value = t;
       forestPool.material.uniforms.time.value = t * 0.42;
       for (const ray of godRays) ray.material.uniforms.uTime.value = t;
+
+      for (const k of koroks) {
+        k.grp.rotation.z = Math.sin(t * 4.2 + k.ph) * 0.10;
+        k.grp.position.y = k.baseY + (k.float ? Math.sin(t * 2.4 + k.ph) * 0.26 : Math.abs(Math.sin(t * 3.2 + k.ph)) * 0.08);
+        if (k.prop) k.prop.rotation.y = t * 14.0;
+      }
 
       for (const f of fairies) {
         const ang = t * f.speed + f.phase;
@@ -1046,8 +1336,37 @@ export function buildCutDekuForest(renderer) {
         f.rWing.rotation.y = -flap;
       }
 
-      // Reverent dolly glide revealing the reflective forest stream pool, Master Sword, and Deku Tree crown
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'korok') {
+        // 0:20-0:23.5 Intimate sunbeam close-up on Korok spirits dancing in the sacred clearing
+        camera.position.set(
+          THREE.MathUtils.lerp(-4.6, -1.6, ease),
+          THREE.MathUtils.lerp(1.45, 1.65, ease),
+          THREE.MathUtils.lerp(9.6, 7.6, ease)
+        );
+        camera.lookAt(
+          THREE.MathUtils.lerp(-2.4, -1.5, ease),
+          THREE.MathUtils.lerp(1.1, 1.35, ease),
+          3.2
+        );
+        return;
+      }
+      if (shotMode === 'cave_village') {
+        // 0:23.5-0:27.0 Emerging through the mossy cave arch toward the glowing forest village & Deku Tree
+        camera.position.set(
+          THREE.MathUtils.lerp(-10.2, -6.2, ease),
+          THREE.MathUtils.lerp(2.4, 2.9, ease),
+          THREE.MathUtils.lerp(14.8, 7.2, ease)
+        );
+        camera.lookAt(
+          THREE.MathUtils.lerp(-9.0, -5.5, ease),
+          THREE.MathUtils.lerp(2.8, 3.8, ease),
+          -9.5
+        );
+        return;
+      }
+
+      // Reverent dolly glide revealing the reflective forest stream pool, Master Sword, and Deku Tree crown
       const camX = THREE.MathUtils.lerp(-2.4, 1.1, ease);
       const camZ = THREE.MathUtils.lerp(20.2, 12.8, ease);
       const camY = THREE.MathUtils.lerp(2.05, 2.65, ease);

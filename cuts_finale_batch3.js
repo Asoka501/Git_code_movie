@@ -20,12 +20,12 @@ import {
   createWindGrassField,
   createBokehParticles,
 } from './materials_vfx.js?v=5.0';
-import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=5.0';
+import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=7.0';
 import {
   createNaturalCarvedRockMaterial,
   createFireFlames,
   createSmokePlume,
-} from './cuts_drama_batch2.js?v=5.0';
+} from './cuts_drama_batch2.js?v=7.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -176,24 +176,69 @@ export function buildCutHoodedHero(renderer) {
   const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.36, 18), cloakGreenMat);
   mantle.position.y = 1.56;
   mantle.castShadow = true;
-  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), cloakGreenMat);
-  hoodBack.scale.set(0.95, 1.15, 1.18);
-  hoodBack.position.set(0, 1.84, 0.02);
+
+  // Articulated Head + Heroic Front Face + Animated Hood-Lift Pivot (for 1:04-1:07 Link Face Reveal!)
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe9c49e, roughness: 0.60 });
+  const eyeBlueMat = new THREE.MeshStandardMaterial({ color: 0x3b8ed6, emissive: 0x164470, emissiveIntensity: 0.45, roughness: 0.18 });
+  const browMat = new THREE.MeshStandardMaterial({ color: 0x8a6d32, roughness: 0.72 });
+
+  const faceGrp = new THREE.Group();
+  faceGrp.position.set(0, 1.83, -0.02);
+  const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), skinMat);
+  headSphere.scale.set(0.88, 1.08, 0.94);
+  const hairCrown = new THREE.Mesh(new THREE.SphereGeometry(0.174, 16, 14), hairGoldMat);
+  hairCrown.position.set(0, 0.04, 0.02);
+  hairCrown.scale.set(0.95, 1.02, 1.02);
+  // Swept golden bangs & Hylian pointed ears framing the face (-Z faces the dawn valley!)
+  for (const s of [-1, 1]) {
+    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.18, 8), hairGoldMat);
+    bang.position.set(s * 0.068, 0.06, -0.14);
+    bang.rotation.set(0.32, 0, s * 0.38);
+    const sideLock = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.22, 8), hairGoldMat);
+    sideLock.position.set(s * 0.135, -0.03, -0.08);
+    sideLock.rotation.z = s * 0.16;
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.13, 6), skinMat);
+    ear.position.set(s * 0.165, 0.00, 0.00);
+    ear.rotation.z = -s * 1.18;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeBlueMat);
+    eye.position.set(s * 0.052, 0.015, -0.145);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.016), browMat);
+    brow.position.set(s * 0.052, 0.052, -0.150);
+    brow.rotation.z = -s * 0.12;
+    faceGrp.add(bang, sideLock, ear, eye, brow);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.052, 6), skinMat);
+  nose.position.set(0, -0.015, -0.158);
+  nose.rotation.x = -Math.PI * 0.45;
+  faceGrp.add(headSphere, hairCrown, nose);
+
+  const hoodLiftPivot = new THREE.Group();
+  hoodLiftPivot.position.set(0, 1.72, 0.12);
+  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 14), cloakGreenMat);
+  hoodBack.scale.set(0.96, 1.15, 1.18);
+  hoodBack.position.set(0, 0.12, -0.10);
   hoodBack.castShadow = true;
   const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 14), cloakGreenMat);
-  hoodTip.position.set(0, 1.88, 0.18);
+  hoodTip.position.set(0, 0.16, 0.06);
   hoodTip.rotation.x = 1.05;
-  const hairNape = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), hairGoldMat);
-  hairNape.position.set(0, 1.76, -0.04);
-  heroGrp.add(torso, belt, mantle, hoodBack, hoodTip, hairNape);
+  hoodLiftPivot.add(hoodBack, hoodTip);
 
-  // Arms resting purposefully at sides
+  const faceKeyLight = new THREE.PointLight(0xffe2a8, 0.0, 6.0, 1.4);
+  faceKeyLight.position.set(-0.35, 2.02, -0.95);
+  heroGrp.add(torso, belt, mantle, faceGrp, hoodLiftPivot, faceKeyLight);
+
+  // Arms resting purposefully at sides (right arm raises gently during hood-lift reveal)
+  const heroArms = [];
   for (const side of [-1, 1]) {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(side * 0.30, 1.54, -0.02);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.56, 8, 12), tunicMat);
-    arm.position.set(side * 0.30, 1.28, -0.02);
-    arm.rotation.z = side * 0.14;
+    arm.position.y = -0.28;
     arm.castShadow = true;
-    heroGrp.add(arm);
+    armPivot.rotation.z = side * 0.14;
+    armPivot.add(arm);
+    heroGrp.add(armPivot);
+    heroArms.push(armPivot);
   }
 
   // Sculpted Metallic Hylian Kite Shield Strapped Cleanly Over Cloak
@@ -376,7 +421,7 @@ export function buildCutHoodedHero(renderer) {
     bloomStrength: 0.36,
     gradeTint: new THREE.Vector3(1.04, 1.01, 0.95),
     vignette: 0.34,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'precipice') {
       sky.material.uniforms.uTime.value = t;
       cloakShaderMat.uniforms.uTime.value = t;
       cliffGrass.material.uniforms.uTime.value = t;
@@ -386,8 +431,39 @@ export function buildCutHoodedHero(renderer) {
         ml.mesh.position.x = ml.baseX + Math.sin(t * 0.12 * ml.spd + ml.ph) * 9.0;
       }
 
-      // Heroic orbiting over-the-shoulder crane reveal framing Hero on left-center & dawn valley opening right
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'hood_reveal') {
+        // 1:04-1:08 Dramatic Link Hood-Lift Face Close-Up illuminated by golden dawn
+        const lift = THREE.MathUtils.smoothstep(p, 0.12, 0.72);
+        hoodLiftPivot.rotation.x = lift * 1.42;
+        hoodLiftPivot.position.y = 1.72 - lift * 0.14;
+        hoodLiftPivot.position.z = 0.12 + lift * 0.10;
+        // Right hand gently pulls hood back, then settles
+        const handLift = Math.sin(Math.min(1, p * 1.15) * Math.PI);
+        heroArms[0].rotation.x = -handLift * 1.65;
+        heroArms[0].rotation.z = -0.14 - handLift * 0.25;
+        faceKeyLight.intensity = 6.5 + lift * 5.0;
+
+        // World-space front-3/4 close-up on Link's face
+        const headWorld = new THREE.Vector3(0, 1.84, -0.05).applyMatrix4(heroGrp.matrixWorld);
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(heroGrp.quaternion);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(heroGrp.quaternion);
+        const camDist = THREE.MathUtils.lerp(1.58, 1.12, ease);
+        camera.position.copy(headWorld)
+          .addScaledVector(fwd, camDist)
+          .addScaledVector(right, THREE.MathUtils.lerp(-0.42, 0.22, ease))
+          .add(new THREE.Vector3(0, THREE.MathUtils.lerp(-0.08, 0.05, ease), 0));
+        camera.lookAt(headWorld.x, headWorld.y + 0.02, headWorld.z);
+        return;
+      }
+
+      // Reset hood & arms for wide back-profile precipice shot
+      hoodLiftPivot.rotation.x = 0;
+      hoodLiftPivot.position.set(0, 1.72, 0.12);
+      heroArms[0].rotation.set(0, 0, -0.14);
+      faceKeyLight.intensity = 0.0;
+
+      // Heroic orbiting over-the-shoulder crane reveal framing Hero on left-center & dawn valley opening right
       const camX = THREE.MathUtils.lerp(-2.5, 1.35, ease);
       const camY = THREE.MathUtils.lerp(2.25, 2.75, ease);
       const camZ = THREE.MathUtils.lerp(4.6, 2.75, ease);
@@ -1067,7 +1143,7 @@ export function buildCutLavaThrone(renderer) {
     bloomStrength: 0.58,
     gradeTint: new THREE.Vector3(1.09, 0.92, 0.88),
     vignette: 0.48,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'throne') {
       sky.material.uniforms.uTime.value = t;
       magmaMat.uniforms.uTime.value = t;
       lavaSparks.material.uniforms.uTime.value = t;
@@ -1079,8 +1155,19 @@ export function buildCutLavaThrone(renderer) {
       magmaLightR.intensity = 26.0 + Math.cos(t * 6.8 + 2.3) * 4.0;
       maliceGlowMat.emissiveIntensity = 3.0 + Math.sin(t * 3.1) * 0.8;
 
-      // Menacing low-angle slow push straight down the obsidian causeway toward the Demon King
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'power_close') {
+        // 1:28-1:31 "Power" — Dramatic close low-angle surge onto Ganondorf & molten fires
+        camera.position.set(
+          THREE.MathUtils.lerp(-1.4, 0.8, ease),
+          THREE.MathUtils.lerp(3.6, 4.7, ease),
+          THREE.MathUtils.lerp(-6.5, -11.4, ease)
+        );
+        camera.lookAt(0, THREE.MathUtils.lerp(5.2, 5.75, ease), -18.2);
+        return;
+      }
+
+      // Menacing low-angle slow push straight down the obsidian causeway toward the Demon King
       const camZ = THREE.MathUtils.lerp(14.5, 2.8, ease);
       const camY = THREE.MathUtils.lerp(2.15, 2.85, ease);
       const camX = Math.sin(ease * Math.PI) * 0.45;
@@ -1359,7 +1446,7 @@ export function buildCutTwilightCrag(renderer) {
     bloomStrength: 0.54,
     gradeTint: new THREE.Vector3(1.02, 0.92, 1.08),
     vignette: 0.44,
-    update(t, p, camera) {
+    update(t, p, camera, shotMode = 'beast') {
       sky.material.uniforms.uTime.value = t;
       stormEmbers.material.uniforms.uTime.value = t;
 
@@ -1378,6 +1465,16 @@ export function buildCutTwilightCrag(renderer) {
       lightningFlash.intensity = 18.0 + flashWave * 110.0;
 
       const ease = p * p * (3 - 2 * p);
+      if (shotMode === 'beast_flash') {
+        camera.position.set(
+          THREE.MathUtils.lerp(-2.6, -0.4, ease),
+          THREE.MathUtils.lerp(4.4, 5.4, ease),
+          THREE.MathUtils.lerp(-2.5, -6.2, ease)
+        );
+        camera.lookAt(0.6, THREE.MathUtils.lerp(7.6, 8.2, ease), -14.4);
+        return;
+      }
+
       const camX = THREE.MathUtils.lerp(-4.0, -0.8, ease);
       const camY = THREE.MathUtils.lerp(2.4, 3.1, ease);
       const camZ = THREE.MathUtils.lerp(11.6, 4.4, ease);

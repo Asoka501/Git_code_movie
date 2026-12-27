@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>映画『ゼルダの伝説』3D VFX Trailer — Three.js PBR & Volumetric GLSL (全13カット)</title>
+  <title>映画『ゼルダの伝説』3D VFX Trailer V7 — Three.js PBR & Volumetric GLSL (全17ワールド・41ショット)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23081116'/%3E%3Cpolygon points='32,8 45,30 19,30' fill='%23e8c468'/%3E%3Cpolygon points='19,32 32,54 6,54' fill='%23e8c468'/%3E%3Cpolygon points='45,32 58,54 32,54' fill='%23e8c468'/%3E%3C/svg%3E" />
   <script type="importmap">
     {
@@ -457,7 +457,7 @@
     <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
     <div id="cutBadge" aria-hidden="true">
-      <span class="badge-kicker">3D VFX TRAILER (13/13) &bull;</span>
+      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V7 (SHOT 01/41) &bull;</span>
       <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
@@ -516,8 +516,8 @@
       <button id="fsBtn" type="button" aria-pressed="false" title="全画面切替 (F)">⛶ 全画面</button>
     </div>
 
-    <nav aria-label="全13カット切替">
-      <div class="chips" id="chips" tabindex="0" role="region" aria-label="3Dシーン全13カット一覧 (数字キー 1〜9 / 0 で直接切替)"></div>
+    <nav aria-label="全17シーン・チャプター切替">
+      <div class="chips" id="chips" tabindex="0" role="region" aria-label="3Dシーン全17チャプター一覧 (数字キー 1〜9 / 0 で直接切替)"></div>
     </nav>
   </footer>
 
@@ -538,49 +538,105 @@
     import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
     import { CinemaGradeShader } from './materials_vfx.js?v=5.0';
-    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=5.0';
-    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=5.0';
+    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=7.0';
+    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=7.0';
     import {
       buildCutAlpineCloudSea,
       buildCutForestWaterfall,
       buildCutBloodMoon,
       buildCutRuinedCastle,
-    } from './cuts_drama_batch2.js?v=5.0';
+    } from './cuts_drama_batch2.js?v=7.0';
     import {
       buildCutHoodedHero,
       buildCutBadlandsMushroom,
       buildCutLavaThrone,
       buildCutTwilightCrag,
       buildCutTitleFinale,
-    } from './cuts_finale_batch3.js?v=5.1';
+    } from './cuts_finale_batch3.js?v=7.0';
+    import {
+      buildCutAncientTomeChamber,
+      buildCutRoyalSanctum,
+      buildCutHyruleTribes,
+      buildCutBattleMontage,
+    } from './cuts_montage_batch4.js?v=7.0';
     import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=6.1';
 
-    // Exact 2:18 (138.0s) cinematic timeline aligned to the reference trailer's acts, cards & end-slate
-    const CUT_TIMELINE = [
-      { start: 0.0,   end: 10.0,  duration: 10.0 }, // 01 Alpine Cloud-Sea Opening (+ homage studio logos)
-      { start: 10.0,  end: 20.0,  duration: 10.0 }, // 02 Hyrule Castle & Meadow
-      { start: 20.0,  end: 30.0,  duration: 10.0 }, // 03 Great Deku Tree & Sacred Grove
-      { start: 30.0,  end: 38.0,  duration: 8.0  }, // 04 Forest Waterfall & Three Riders
-      { start: 38.0,  end: 48.0,  duration: 10.0 }, // 05 Blood Moon Over Gothic Spires
-      { start: 48.0,  end: 61.0,  duration: 13.0 }, // 06 Ruined Castle & Calamity Fire
-      { start: 61.0,  end: 74.0,  duration: 13.0 }, // 07 Hooded Hero & Dawn Precipice (+ 1:09 card)
-      { start: 74.0,  end: 84.0,  duration: 10.0 }, // 08 Badlands & Luminous Mushroom Cavern
-      { start: 84.0,  end: 95.0,  duration: 11.0 }, // 09 Volcanic Lava Cavern & Demon King
-      { start: 95.0,  end: 104.0, duration: 9.0  }, // 10 Flooded Water Shrine
-      { start: 104.0, end: 113.0, duration: 9.0  }, // 11 Twilight Crag & Horned Beast (+ 1:48 / 1:52 cards)
-      { start: 113.0, end: 123.0, duration: 10.0 }, // 12 Sky Islands Archipelago
-      { start: 123.0, end: 138.0, duration: 15.0 }, // 13 THE LEGEND OF ZELDA Title Finale & 2:16-2:18 End Slate
-    ];
-    const TOTAL_DURATION = CUT_TIMELINE[CUT_TIMELINE.length - 1].end; // 138.0s (2:18)
+    // Exact 2:18 (138.0s) 41-Shot Fast-Cut Montage Timeline aligned 1-to-1 with official trailer acts, cards & audio
+    const SHOT_TIMELINE = [
+      { start: 0.0,   end: 5.2,   world: 0,  mode: 'glide',         label: '雲海アルプス・幕開け' },
+      { start: 5.2,   end: 10.0,  world: 0,  mode: 'peaks_high',    label: '暁の雪嶺パノラマ' },
+      { start: 10.0,  end: 15.2,  world: 1,  mode: 'riders_close',  label: '草原を駆けるリンク＆ゼルダ' },
+      { start: 15.2,  end: 19.6,  world: 1,  mode: 'castle_wide',   label: '白亜のハイラル城と大石橋' },
+      { start: 19.6,  end: 23.6,  world: 2,  mode: 'korok',         label: 'デクの森のコログたち' },
+      { start: 23.6,  end: 27.2,  world: 2,  mode: 'cave_village',  label: '洞窟抜け〜森の集落' },
+      { start: 27.2,  end: 30.2,  world: 2,  mode: 'pedestal',      label: '大デクの樹と聖なる台座' },
+      { start: 30.2,  end: 34.0,  world: 3,  mode: 'wide',          label: '森の滝と渓谷の三騎' },
+      { start: 34.0,  end: 38.0,  world: 3,  mode: 'riders_ford',   label: '浅瀬を駆ける旅人たち' },
+      { start: 38.0,  end: 41.2,  world: 4,  mode: 'calamity_tome', label: '厄災の古書とロウソク壇' },
+      { start: 41.2,  end: 44.6,  world: 5,  mode: 'moon_rise',     label: '紅きブラッドムーン' },
+      { start: 44.6,  end: 46.8,  world: 4,  mode: 'peeking_man',   label: '扉の隙間から覗く瞳' },
+      { start: 46.8,  end: 49.4,  world: 5,  mode: 'balcony',       label: '紅蓮の王城バルコニー' },
+      { start: 49.4,  end: 52.8,  world: 6,  mode: 'statue',        label: '厄災の炎と女神像' },
+      { start: 52.8,  end: 55.2,  world: 6,  mode: 'flames_close',  label: '燃え上がる廃墟と業火' },
+      { start: 55.2,  end: 58.0,  world: 6,  mode: 'ember_surge',   label: '崩落する聖堂と黒煙' },
+      { start: 58.0,  end: 61.0,  world: 6,  mode: 'statue',        label: '焦土の廃墟' },
+      { start: 61.0,  end: 64.2,  world: 7,  mode: 'precipice',     label: '暁の断崖に立つ旅人' },
+      { start: 64.2,  end: 68.4,  world: 7,  mode: 'hood_reveal',   label: '緑のフードを上げるリンク' },
+      { start: 68.4,  end: 71.8,  world: 7,  mode: 'precipice',     label: 'THIS APRIL / 4月29日' },
+      { start: 71.8,  end: 74.2,  world: 13, mode: 'default',       label: '黄金の荒野と発光茸の洞窟' },
+      { start: 74.2,  end: 76.8,  world: 8,  mode: 'zelda_flame',   label: 'ゼルダの手のひらの聖炎' },
+      { start: 76.8,  end: 80.2,  world: 8,  mode: 'triforce_book', label: 'トライフォースの古書' },
+      { start: 80.2,  end: 84.8,  world: 9,  mode: 'triforce',      label: '水の聖域・浮遊する聖三角' },
+      { start: 84.8,  end: 88.4,  world: 8,  mode: 'wisdom_throne', label: '“知恵” ハイラル城玉座の間' },
+      { start: 88.4,  end: 91.8,  world: 10, mode: 'power_close',   label: '“力” 溶岩の魔王ガノンドロフ' },
+      { start: 91.8,  end: 95.4,  world: 11, mode: 'courage_link',  label: '“勇気” 廃墟で剣を構えるリンク' },
+      { start: 95.4,  end: 99.2,  world: 12, mode: 'goron',         label: '火山渓谷のゴロン族' },
+      { start: 99.2,  end: 102.6, world: 12, mode: 'rito',          label: '天空を滑空するリト族' },
+      { start: 102.6, end: 105.8, world: 12, mode: 'ocarina',       label: '1:43 オカリナを吹くリンク' },
+      { start: 105.8, end: 107.4, world: 14, mode: 'beast',         label: '黄昏の断崖・魔獣の咆哮' },
+      { start: 107.4, end: 109.4, world: 13, mode: 'default',       label: '数多ある物語から' },
+      { start: 109.4, end: 111.6, world: 9,  mode: 'zora_domain',   label: 'ゾーラ族とゾーラの里' },
+      { start: 111.6, end: 114.2, world: 15, mode: 'islands',       label: 'ただ一つの伝説が始まる' },
+      { start: 114.2, end: 116.4, world: 11, mode: 'zelda_bow',     label: '光の弓を引くゼルダ' },
+      { start: 116.4, end: 118.2, world: 11, mode: 'monster_raid',  label: '魔物モリブリンの襲撃' },
+      { start: 118.2, end: 119.4, world: 14, mode: 'beast_flash',   label: '雷鳴と魔獣の咆哮' },
+      { start: 119.4, end: 122.6, world: 15, mode: 'silence_altar', label: '時は来た・空島の祭壇' },
+      { start: 122.6, end: 124.3, world: 11, mode: 'sword_duel_1',  label: '廃墟剣戟：リンク vs 黒騎士 I' },
+      { start: 124.3, end: 126.0, world: 11, mode: 'sword_duel_2',  label: '廃墟剣戟：リンク vs 黒騎士 II' },
+      { start: 126.0, end: 138.0, world: 16, mode: 'default',       label: 'THE LEGEND OF ZELDA タイトル＆公開日' },
+    ].map((s) => ({ ...s, duration: Number((s.end - s.start).toFixed(2)) }));
 
-    function getCutSlotAtTime(t) {
+    const TOTAL_DURATION = SHOT_TIMELINE[SHOT_TIMELINE.length - 1].end; // 138.0s (2:18)
+
+    function getShotAtTime(t) {
       const clamped = Math.max(0, Math.min(TOTAL_DURATION - 0.001, t));
-      for (let i = 0; i < CUT_TIMELINE.length; i++) {
-        if (clamped < CUT_TIMELINE[i].end) return { idx: i, ...CUT_TIMELINE[i] };
+      for (let i = 0; i < SHOT_TIMELINE.length; i++) {
+        if (clamped < SHOT_TIMELINE[i].end) return { idx: i, ...SHOT_TIMELINE[i] };
       }
-      const last = CUT_TIMELINE.length - 1;
-      return { idx: last, ...CUT_TIMELINE[last] };
+      const last = SHOT_TIMELINE.length - 1;
+      return { idx: last, ...SHOT_TIMELINE[last] };
     }
+
+    // Representative chapter chips jumping directly to key signature moments across the 2:18 montage
+    const CHAPTER_CHIPS = [
+      { label: '01 雲海アルプス',      t: 1.5,   world: 0 },
+      { label: '02 騎馬とハイラル城',  t: 10.6,  world: 1 },
+      { label: '03 デクの森とコログ',  t: 20.5,  world: 2 },
+      { label: '04 森の滝と三騎',      t: 31.0,  world: 3 },
+      { label: '05 厄災古書と扉',      t: 38.6,  world: 4 },
+      { label: '06 ブラッドムーン',    t: 41.8,  world: 5 },
+      { label: '07 廃墟の業火',        t: 50.2,  world: 6 },
+      { label: '08 フード上げリンク',  t: 64.8,  world: 7 },
+      { label: '09 聖炎と聖三角古書',  t: 74.8,  world: 8 },
+      { label: '10 知恵：玉座の間',    t: 85.4,  world: 8 },
+      { label: '11 力：溶岩の魔王',    t: 89.0,  world: 10 },
+      { label: '12 勇気：抜刀リンク',  t: 92.4,  world: 11 },
+      { label: '13 ゴロン・リト・笛',  t: 103.0, world: 12 },
+      { label: '14 ゾーラの里',        t: 109.8, world: 9 },
+      { label: '15 弓ゼルダ＆魔物',    t: 114.6, world: 11 },
+      { label: '16 空島と高速剣戟',    t: 122.9, world: 11 },
+      { label: '17 タイトル＆公開日',  t: 127.0, world: 16 },
+    ];
 
     // Opening homage studio logos (0:01-0:08), mid-trailer intertitles (1:09 / 1:48 / 1:52) & end slate (2:16-2:18)
     const CINEMA_CARDS = [
@@ -602,6 +658,7 @@
     const loaderBar = document.getElementById('loaderBar');
     const loaderText = document.getElementById('loaderText');
     const cutBadge = document.getElementById('cutBadge');
+    const cutBadgeKicker = document.getElementById('cutBadgeKicker');
     const cutBadgeTitle = document.getElementById('cutBadgeTitle');
     const cinemaCard = document.getElementById('cinemaCard');
     const cinemaCardInner = document.getElementById('cinemaCardInner');
@@ -712,25 +769,29 @@
     // Yield helper to avoid long main-thread tasks during scene construction
     const yieldFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-    // --- 2. Build & Pre-Compile All 13 High-Density 3D Cuts ---
+    // --- 2. Build & Pre-Compile All 17 High-Density 3D Worlds (Powering 41 Montage Shots) ---
     const audio = new TrailerAudio();
     const cuts = [];
     const chipButtons = [];
 
     const builders = [
-      { name: 'Cut 01: Alpine Cloud-Sea Opening...', fn: buildCutAlpineCloudSea },
-      { name: 'Cut 02: Hyrule Castle & Meadow...', fn: buildCutHyruleCastle },
-      { name: 'Cut 03: Great Deku Tree & Sacred Grove...', fn: buildCutDekuForest },
-      { name: 'Cut 04: Forest Waterfall & Three Riders...', fn: buildCutForestWaterfall },
-      { name: 'Cut 05: Blood Moon Over Gothic Spires...', fn: buildCutBloodMoon },
-      { name: 'Cut 06: Ruined Castle & Calamity Fire...', fn: buildCutRuinedCastle },
-      { name: 'Cut 07: Hooded Hero & Dawn Precipice...', fn: buildCutHoodedHero },
-      { name: 'Cut 08: Badlands & Luminous Mushroom Cavern...', fn: buildCutBadlandsMushroom },
-      { name: 'Cut 09: Volcanic Lava Cavern & Demon King...', fn: buildCutLavaThrone },
-      { name: 'Cut 10: Flooded Water Shrine...', fn: buildCutWaterShrine },
-      { name: 'Cut 11: Twilight Crag & Horned Beast...', fn: buildCutTwilightCrag },
-      { name: 'Cut 12: Sky Islands Archipelago...', fn: buildCutSkyIslands },
-      { name: 'Cut 13: THE LEGEND OF ZELDA 3D Title Finale...', fn: buildCutTitleFinale },
+      { name: 'World 01: Alpine Cloud-Sea Opening...', fn: buildCutAlpineCloudSea },
+      { name: 'World 02: Hyrule Castle & Twin Riders...', fn: buildCutHyruleCastle },
+      { name: 'World 03: Great Deku Tree, Koroks & Grove...', fn: buildCutDekuForest },
+      { name: 'World 04: Forest Waterfall & Three Riders...', fn: buildCutForestWaterfall },
+      { name: 'World 05: Ancient Calamity Tome & Watcher...', fn: buildCutAncientTomeChamber },
+      { name: 'World 06: Blood Moon Over Gothic Spires...', fn: buildCutBloodMoon },
+      { name: 'World 07: Ruined Castle & Calamity Fire...', fn: buildCutRuinedCastle },
+      { name: 'World 08: Hooded Hero & Face Reveal...', fn: buildCutHoodedHero },
+      { name: 'World 09: Royal Throne Hall & Zelda Flame...', fn: buildCutRoyalSanctum },
+      { name: 'World 10: Water Shrine & Zora Domain...', fn: buildCutWaterShrine },
+      { name: 'World 11: Volcanic Lava Cavern & Demon King...', fn: buildCutLavaThrone },
+      { name: 'World 12: Courage Sword, Bow & Sword Duel...', fn: buildCutBattleMontage },
+      { name: 'World 13: Gorons, Rito Flight & Ocarina...', fn: buildCutHyruleTribes },
+      { name: 'World 14: Badlands & Luminous Mushroom...', fn: buildCutBadlandsMushroom },
+      { name: 'World 15: Twilight Crag & Horned Beast...', fn: buildCutTwilightCrag },
+      { name: 'World 16: Sky Islands Archipelago...', fn: buildCutSkyIslands },
+      { name: 'World 17: THE LEGEND OF ZELDA 3D Finale...', fn: buildCutTitleFinale },
     ];
 
     let playing = true;
@@ -739,7 +800,8 @@
     let lastTs = performance.now();
     let isScrubbing = false;
     let dimTimer = null;
-    let activeCutIdx = -1;
+    let activeWorldIdx = -1;
+    let activeShotIdx = -1;
 
     function fmt(sec) {
       const c = Math.max(0, Math.min(TOTAL_DURATION, sec));
@@ -957,10 +1019,9 @@
         toggleFullscreen();
       } else if (/^[0-9]$/.test(e.key)) {
         const idx = e.key === '0' ? 9 : Number(e.key) - 1;
-        if (idx < cuts.length) {
+        if (idx < CHAPTER_CHIPS.length) {
           e.preventDefault();
-          const slot = CUT_TIMELINE[idx];
-          seekTo(slot.start + (playing ? 0.25 : slot.duration * 0.48));
+          seekTo(CHAPTER_CHIPS[idx].t);
         }
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active !== scrub && !controls.contains(active)) {
         e.preventDefault();
@@ -1040,15 +1101,15 @@
     }
 
     function renderAt(t) {
-      const slot = getCutSlotAtTime(t);
-      const idx = Math.min(cuts.length - 1, slot.idx);
-      const cut = cuts[idx];
-      const cutT0 = slot.start;
-      const cutT1 = slot.end;
-      const localP = Math.max(0, Math.min(1, (t - cutT0) / slot.duration));
+      const shot = getShotAtTime(t);
+      const worldIdx = Math.min(cuts.length - 1, shot.world);
+      const cut = cuts[worldIdx];
+      const shotT0 = shot.start;
+      const shotT1 = shot.end;
+      const localP = Math.max(0, Math.min(1, (t - shotT0) / Math.max(0.05, shot.duration)));
 
-      if (idx !== activeCutIdx) {
-        activeCutIdx = idx;
+      if (worldIdx !== activeWorldIdx) {
+        activeWorldIdx = worldIdx;
         renderPass.scene = cut.scene;
         renderer.shadowMap.needsUpdate = true;
         camera.fov = cut.fov;
@@ -1056,10 +1117,21 @@
         bloomPass.strength = cut.bloomStrength;
         gradePass.uniforms.uTint.value.copy(cut.gradeTint);
         gradePass.uniforms.uVignette.value = cut.vignette;
-        cutBadgeTitle.textContent = cut.label;
+      }
 
+      if (shot.idx !== activeShotIdx) {
+        activeShotIdx = shot.idx;
+        if (cutBadgeKicker) {
+          cutBadgeKicker.textContent = `3D VFX V7 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
+        }
+        cutBadgeTitle.textContent = shot.label;
+
+        let activeChapIdx = 0;
+        for (let i = 0; i < CHAPTER_CHIPS.length; i++) {
+          if (t >= CHAPTER_CHIPS[i].t - 0.8) activeChapIdx = i;
+        }
         chipButtons.forEach((btn, i) => {
-          const cur = i === idx;
+          const cur = i === activeChapIdx;
           btn.classList.toggle('active', cur);
           if (cur) {
             btn.setAttribute('aria-current', 'step');
@@ -1070,18 +1142,19 @@
         });
       }
 
-      // Smooth cinema fade at cut transitions (disabled during scrub, pause, or single-cut lock)
+      // Crisp cinema cut transitions (hard-cut / quick-cut on fast montage shots <= 2.6s)
       let fade = 0;
       if (playing && !isScrubbing && !lockSingleCut) {
-        const fIn = Math.min(1, (t - cutT0) / 0.34);
-        const fOut = Math.min(1, (cutT1 - t) / 0.34);
+        const fadeLen = shot.duration <= 2.6 ? 0.08 : 0.24;
+        const fIn = Math.min(1, (t - shotT0) / fadeLen);
+        const fOut = Math.min(1, (shotT1 - t) / fadeLen);
         fade = 1.0 - Math.min(fIn, fOut);
       }
       gradePass.uniforms.uTime.value = t;
       gradePass.uniforms.uFade.value = fade;
 
-      // Update active 3D scene uniforms, water reflections, particles & camera rig
-      cut.update(t, localP, camera);
+      // Update active 3D world with the current montage shotMode camera & character choreography
+      cut.update(t, localP, camera, shot.mode);
       composer.render();
 
       // Update opening homage studio logos, mid-trailer intertitles & 2:16-2:18 end slate
@@ -1106,7 +1179,7 @@
 
     async function boot() {
       for (let i = 0; i < builders.length; i++) {
-        loaderText.textContent = `BUILDING 3D SCENE (${i + 1}/${builders.length}): ${builders[i].name}`;
+        loaderText.textContent = `BUILDING 3D WORLD (${i + 1}/${builders.length}): ${builders[i].name}`;
         loaderBar.style.width = `${Math.round(((i + 0.3) / builders.length) * 100)}%`;
         await yieldFrame();
 
@@ -1116,22 +1189,23 @@
         renderer.compile(cut.scene, camera);
         cuts.push(cut);
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'chip';
-        btn.textContent = cut.label;
-        btn.title = `${cut.subtitle} (キー ${i + 1})`;
-        btn.addEventListener('click', () => {
-          const slot = CUT_TIMELINE[i];
-          seekTo(slot.start + (playing ? 0.25 : slot.duration * 0.48));
-          liveStatus.textContent = `カット切替: ${cut.label}`;
-        });
-        chipsDiv.appendChild(btn);
-        chipButtons.push(btn);
-
         loaderBar.style.width = `${Math.round(((i + 1) / builders.length) * 100)}%`;
         await yieldFrame();
       }
+
+      CHAPTER_CHIPS.forEach((ch, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = ch.label;
+        btn.title = `${ch.label} (${fmt(ch.t)})`;
+        btn.addEventListener('click', () => {
+          seekTo(ch.t);
+          liveStatus.textContent = `チャプター切替: ${ch.label}`;
+        });
+        chipsDiv.appendChild(btn);
+        chipButtons.push(btn);
+      });
 
       loader.classList.add('done');
       setTimeout(() => { loader.style.display = 'none'; }, 420);
@@ -1151,17 +1225,24 @@
           syncDlgModeBtn(m);
           return m;
         },
-        getState: () => ({
-          curTime,
-          totalDuration: TOTAL_DURATION,
-          playing,
-          activeCutIdx,
-          totalCuts: cuts.length,
-          supportsHalfFloat,
-          activeCardId,
-          activeSubtitle: activeSubtitleText,
-          stems: audio.getStemStates(),
-        }),
+        getState: () => {
+          const shot = getShotAtTime(curTime);
+          return {
+            curTime,
+            totalDuration: TOTAL_DURATION,
+            playing,
+            activeWorldIdx,
+            activeShotIdx: shot.idx,
+            activeShotMode: shot.mode,
+            activeShotLabel: shot.label,
+            totalCuts: cuts.length,
+            totalShots: SHOT_TIMELINE.length,
+            supportsHalfFloat,
+            activeCardId,
+            activeSubtitle: activeSubtitleText,
+            stems: audio.getStemStates(),
+          };
+        },
       };
 
       syncChromeHeight();
@@ -1176,14 +1257,14 @@
         lastTs = now;
 
         if (playing) {
-          const curSlot = getCutSlotAtTime(curTime);
-          const cutStart = curSlot.start;
-          const cutEnd = curSlot.end;
+          const curShot = getShotAtTime(curTime);
+          const shotStart = curShot.start;
+          const shotEnd = curShot.end;
 
           curTime += dt;
           if (lockSingleCut) {
-            if (curTime >= cutEnd) {
-              curTime = cutStart + 0.01;
+            if (curTime >= shotEnd) {
+              curTime = shotStart + 0.01;
               audio.onSeek(curTime);
             }
           } else if (curTime >= TOTAL_DURATION) {
@@ -1204,8 +1285,8 @@
         }
 
         try {
-          const activeSlot = getCutSlotAtTime(curTime);
-          const activeCut = cuts[Math.min(cuts.length - 1, activeSlot.idx)];
+          const activeShot = getShotAtTime(curTime);
+          const activeCut = cuts[Math.min(cuts.length - 1, activeShot.world)];
           audio.update(curTime, activeCut.audioKey || activeCut.id, playing);
         } catch (err) {
           if (loggedErrors < 5) {

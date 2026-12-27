@@ -2,209 +2,667 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>映画『ゼルダの伝説』オフィシャルトレーラー — Pure Code GLSL Cinema</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>映画『ゼルダの伝説』3D VFX Prototype — Three.js PBR & Volumetric GLSL</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23081116'/%3E%3Cpolygon points='32,8 45,30 19,30' fill='%23e8c468'/%3E%3Cpolygon points='19,32 32,54 6,54' fill='%23e8c468'/%3E%3Cpolygon points='45,32 58,54 32,54' fill='%23e8c468'/%3E%3C/svg%3E" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
   <style>
+    :root {
+      --target-size: 32px;
+      --gold: #e6c368;
+      --gold-bright: #f8de8e;
+      --ink: #f7f1df;
+      --btn-bg: rgba(18, 25, 36, 0.86);
+      --bar-h: clamp(28px, 8.5dvh, 84px);
+    }
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 100vw; height: 100vh; overflow: hidden;
-      background: #000; color: #f5f1e6;
+      inline-size: 100%;
+      block-size: 100dvh;
+      background: #000;
+      color: var(--ink);
       font-family: "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
       user-select: none;
+      overflow-wrap: break-word;
     }
-    #glCanvas, #artCanvas {
-      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
     }
-    #artCanvas { pointer-events: none; z-index: 2; }
-    #audioToast {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
-      padding: 8px 18px; border-radius: 999px;
-      background: rgba(14, 18, 26, 0.86);
-      border: 1px solid rgba(240, 208, 128, 0.58);
-      color: #fae8b8; font-size: 12px; letter-spacing: 0.08em;
-      backdrop-filter: blur(8px); cursor: pointer;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
-      transition: opacity 0.45s ease;
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      inline-size: 100dvw;
+      block-size: 100dvh;
+      background: #000;
     }
-    #audioToast.hidden { opacity: 0; pointer-events: none; }
-    #chrome {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-      display: flex; flex-direction: column; gap: 8px;
-      padding: 14px 20px 16px;
-      background: linear-gradient(to top, rgba(2,4,10,0.88), rgba(2,4,10,0.0));
-      transition: opacity 0.35s ease;
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      display: block;
     }
-    #chrome.dim { opacity: 0.14; }
-    #chrome:hover { opacity: 1 !important; }
-    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    button {
-      background: rgba(20, 26, 38, 0.78);
-      border: 1px solid rgba(226, 198, 128, 0.42);
-      color: #f4e6c2; padding: 6px 13px; border-radius: 6px;
-      font-size: 13px; cursor: pointer; letter-spacing: 0.04em;
+
+    /* Cinemascope 2.35:1 framing bars */
+    .letterbox {
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: var(--bar-h);
+      background: #000;
+      z-index: 4;
+      pointer-events: none;
+    }
+    #barTop { top: 0; }
+    #barBottom { bottom: 0; }
+
+    /* Top-left prototype HUD badge */
+    #cutBadge {
+      position: fixed;
+      top: max(12px, calc(var(--bar-h) * 0.25));
+      left: max(14px, env(safe-area-inset-left, 14px));
+      max-inline-size: calc(100dvw - 28px);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(8, 12, 18, 0.76);
+      border: 1px solid rgba(230, 195, 104, 0.35);
       backdrop-filter: blur(8px);
-      transition: background 0.18s, border-color 0.18s;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: #dfd4b8;
+      white-space: nowrap;
+      overflow: hidden;
+      pointer-events: none;
     }
-    button:hover { background: rgba(45, 58, 78, 0.92); border-color: #f0d080; }
-    button.active { background: rgba(185, 146, 56, 0.35); border-color: #f7d982; color: #fff8df; }
+    #cutBadge .badge-kicker {
+      flex-shrink: 0;
+    }
+    #cutBadge strong {
+      color: var(--gold-bright);
+      font-weight: 600;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    @media (max-width: 560px) {
+      #cutBadge {
+        left: 12px;
+        max-inline-size: calc(100dvw - 24px);
+        padding: 5px 11px;
+        font-size: 11px;
+      }
+      #cutBadge .badge-kicker {
+        display: none;
+      }
+    }
+    #cutBadge.dim { opacity: 0; }
+
+    /* Crisp cinema subtitle layer — dynamically clears #chrome on both desktop & mobile */
+    #subtitleOverlay {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: max(calc(var(--bar-h) + 24px), calc(var(--chrome-h, 112px) + 12px));
+      z-index: 8;
+      text-align: center;
+      pointer-events: none;
+      font-size: clamp(1.0rem, 0.78rem + 1.35vw, 1.82rem);
+      font-weight: 600;
+      line-height: 1.42;
+      letter-spacing: 0.08em;
+      color: #fbf8f0;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.96), 0 0 8px rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      white-space: pre-line;
+    }
+    body.chrome-dim #subtitleOverlay {
+      bottom: calc(var(--bar-h) + 26px);
+    }
+    #subtitleOverlay.visible { opacity: 1; }
+
+    /* Startup shader pre-compile veil */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, #0c1720 0%, #020406 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    #loader.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #loaderCrest {
+      width: 52px;
+      height: 46px;
+      filter: drop-shadow(0 0 14px rgba(232, 196, 104, 0.45));
+    }
+    #loaderText {
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      color: #dfd3b4;
+    }
+    #loaderBarWrap {
+      width: min(260px, 70vw);
+      height: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    #loaderBar {
+      width: 10%;
+      height: 100%;
+      background: linear-gradient(90deg, #b8923a, #fae29c);
+      transition: width 0.18s ease;
+    }
+
+    #audioToast {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top, 14px));
+      right: max(18px, env(safe-area-inset-right, 18px));
+      z-index: 20;
+      max-inline-size: calc(100dvw - 36px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(12, 17, 26, 0.92);
+      border: 1px solid rgba(240, 208, 128, 0.65);
+      color: #fae8b8;
+      font-size: clamp(0.74rem, 0.68rem + 0.25vw, 0.84rem);
+      letter-spacing: 0.05em;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    #audioToast.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #chrome {
+      container: chrome / inline-size;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 20px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+      padding-left: max(16px, env(safe-area-inset-left, 16px));
+      padding-right: max(16px, env(safe-area-inset-right, 16px));
+      background: linear-gradient(to top, rgba(2, 4, 10, 0.95) 0%, rgba(2, 4, 10, 0.76) 68%, rgba(2, 4, 10, 0.0) 100%);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #loader, #audioToast, #chrome, #cutBadge, #subtitleOverlay { transition: opacity 0.35s ease; }
+      button { transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+    }
+    #chrome.dim { opacity: 0; }
+    #chrome:hover, #chrome:focus-within { opacity: 1 !important; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px 10px;
+      flex-wrap: wrap;
+    }
+    .toolbar > :not(button, input, select, textarea, a, [role="button"], label, [role="group"]) {
+      min-inline-size: 0;
+    }
+    .btn-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    [role="separator"] {
+      inline-size: 1px;
+      block-size: 20px;
+      border-inline-start: 1px solid rgba(230, 195, 104, 0.28);
+      margin-inline: 2px;
+    }
+    @container chrome (inline-size < 620px) {
+      [role="separator"] {
+        opacity: 0;
+        inline-size: 0;
+        margin-inline: 0;
+        border: 0;
+      }
+    }
+
+    button {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+      background: var(--btn-bg);
+      border: 1px solid rgba(230, 195, 104, 0.48);
+      color: var(--ink);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: clamp(0.75rem, 0.7rem + 0.2vw, 0.84rem);
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    button:focus-visible, input:focus-visible, .chips:focus-visible {
+      outline: 2px solid var(--gold-bright);
+      outline-offset: 2px;
+    }
+    @media (hover: hover) {
+      button:hover {
+        background: rgba(45, 58, 80, 0.96);
+        border-color: var(--gold-bright);
+      }
+    }
+    button.active,
+    button[aria-pressed="true"],
+    button[aria-current="step"] {
+      background: rgba(185, 146, 56, 0.42);
+      border-color: var(--gold-bright);
+      color: #fffbe8;
+      box-shadow: inset 0 0 0 1px rgba(248, 222, 142, 0.35);
+    }
+
+    .scrub-wrap {
+      flex: 1 1 230px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: min(100%, 230px);
+    }
     #scrub {
-      flex: 1; min-width: 160px; accent-color: #e6c368; cursor: pointer; height: 4px;
+      flex: 1 1 90px;
+      min-inline-size: 80px;
+      min-block-size: var(--target-size);
+      accent-color: var(--gold);
+      cursor: pointer;
     }
     #timeLabel {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px; color: #d9cfb4; min-width: 88px; text-align: right;
+      font-size: 12px;
+      color: #e6dcc2;
+      flex-shrink: 0;
+      text-align: right;
+      white-space: nowrap;
     }
-    .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-block: 2px;
+    }
     .chips::-webkit-scrollbar { display: none; }
-    .chip { font-size: 11px; padding: 4px 9px; white-space: nowrap; }
+    .chip {
+      font-size: 12px;
+      padding: 5px 12px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
-  <canvas id="glCanvas"></canvas>
-  <canvas id="artCanvas"></canvas>
+  <main id="stage" aria-label="映画『ゼルダの伝説』Three.js 3D VFX プロトタイプ">
+    <h1 class="visually-hidden">映画『ゼルダの伝説』3D VFX Prototype — Three.js PBR & Volumetric GLSL</h1>
+    <canvas id="glCanvas" role="img" aria-label="Three.js PBR とボリューメトリックシェーダーで描画される3D映像"></canvas>
+    <div id="barTop" class="letterbox" aria-hidden="true"></div>
+    <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
-  <div id="audioToast" class="hidden">🔊 画面をクリック / キー入力で音声ロックを解除</div>
-
-  <div id="chrome">
-    <div class="row">
-      <button id="playBtn">⏸ 一時停止</button>
-      <button id="audioBtn" class="active">🔊 音ON</button>
-      <input id="scrub" type="range" min="0" max="138.5" step="0.05" value="0" />
-      <span id="timeLabel">0:00 / 2:19</span>
-      <button id="fsBtn">⛶ 全画面</button>
+    <div id="cutBadge" aria-hidden="true">
+      <span class="badge-kicker">3D VFX PROTOTYPE &bull;</span>
+      <strong id="cutBadgeTitle">01 ハイラル城と大平原</strong>
     </div>
-    <div class="chips" id="chips"></div>
+
+    <div id="subtitleOverlay" aria-live="polite"></div>
+    <p id="liveStatus" class="visually-hidden" role="status"></p>
+  </main>
+
+  <div id="loader" aria-label="3Dシェーダーと環境マップを初期化中">
+    <svg id="loaderCrest" viewBox="0 0 64 56" aria-hidden="true">
+      <polygon points="32,2 47,28 17,28" fill="#e8c468" />
+      <polygon points="17,30 32,56 2,56" fill="#e8c468" />
+      <polygon points="47,30 62,56 32,56" fill="#e8c468" />
+    </svg>
+    <div id="loaderText">3D PBR WORLD &amp; VOLUMETRIC SHADERS COMPILING...</div>
+    <div id="loaderBarWrap"><div id="loaderBar"></div></div>
   </div>
 
-  <script type="module">
-    import { GLBackdrop } from './gl_backdrop.js';
-    import { drawCinemaLayer } from './cinema_layers.js';
-    import { TrailerAudio } from './audio.js';
+  <button id="audioToast" type="button" class="hidden">🔊 クリックまたはキー入力で音声ロック解除</button>
 
-    // =========================================================================
-    // EXACT OFFICIAL TRAILER BEAT MAP (138.5s / 2:19)
-    // =========================================================================
-    const DURATION = 138.5;
-    const SHOTS = [
-      { id: 1,  t0: 0.0,   t1: 8.0,   gl: 1,  label: '01 雲海アルプス' },
-      { id: 2,  t0: 8.0,   t1: 15.0,  gl: 2,  label: '02 ハイラル城と草原' },
-      { id: 3,  t0: 15.0,  t1: 27.0,  gl: 3,  label: '03 デクの樹と森' },
-      { id: 4,  t0: 27.0,  t1: 31.0,  gl: 4,  label: '04 森の滝と馬' },
-      { id: 5,  t0: 31.0,  t1: 36.0,  gl: 5,  label: '05 ブラッドムーン' },
-      { id: 6,  t0: 36.0,  t1: 59.5,  gl: 6,  label: '06 厄災の書と石門' },
-      { id: 7,  t0: 59.5,  t1: 71.0,  gl: 3,  label: '07 希望と4月29日' },
-      { id: 8,  t0: 71.0,  t1: 83.0,  gl: 7,  label: '08 荒野・洞窟・聖三角' },
-      { id: 9,  t0: 83.0,  t1: 95.0,  gl: 9,  label: '09 知恵と力' },
-      { id: 10, t0: 95.0,  t1: 103.0, gl: 10, label: '10 蒼き地下神殿' },
-      { id: 11, t0: 103.0, t1: 107.5, gl: 11, label: '11 黄昏の岩山' },
-      { id: 12, t0: 107.5, t1: 119.5, gl: 12, label: '12 雲海と空島遺跡' },
-      { id: 13, t0: 119.5, t1: 138.5, gl: 13, label: '13 タイトルロゴ' },
-    ];
+  <footer id="chrome">
+    <div id="controls" class="toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="3Dプロトタイプ再生コントロール" aria-controls="stage">
+      <div class="btn-group" role="group" aria-label="再生と音声">
+        <button id="playBtn" type="button" aria-label="一時停止" title="再生／一時停止 (Space / K)">⏸ 一時停止</button>
+        <button id="audioBtn" type="button" class="active" aria-label="音ON（クリックでミュート）" title="音声オン／オフ (M)">🔊 音ON</button>
+        <button id="lockCutBtn" type="button" aria-pressed="false" title="現在のカットを単体ループ固定 (R)">🔁 カット固定: OFF</button>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <div class="scrub-wrap">
+        <label for="scrub" class="visually-hidden">再生位置</label>
+        <input id="scrub" type="range" min="0" max="36" step="0.02" value="0" />
+        <span id="timeLabel">0:00 / 0:36</span>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <button id="fsBtn" type="button" aria-pressed="false" title="全画面切替 (F)">⛶ 全画面</button>
+    </div>
+
+    <nav aria-label="試作4カット切替">
+      <div class="chips" id="chips" tabindex="0" role="region" aria-label="試作4カット一覧 (数字キー 1〜4 で直接切替)"></div>
+    </nav>
+  </footer>
+
+  <script type="module">
+    window.addEventListener('error', (e) => {
+      console.error('[RuntimeError]', e.message, e.filename, e.lineno, e.error || '');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      console.error('[UnhandledRejection]', e.reason);
+    });
+
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+    import { CinemaGradeShader } from './materials_vfx.js?v=3.1';
+    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=3.1';
+    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=3.1';
+    import { TrailerAudio } from './audio.js?v=3.1';
+
+    const CUT_DURATION = 9.0;
+    const TOTAL_DURATION = CUT_DURATION * 4; // 36.0s high-density 4-cut showcase
 
     const SUBTITLES = [
-      { t0: 22.5, t1: 26.8, jp: '世界は' },
-      { t0: 31.2, t1: 35.5, jp: '変わりゆく' },
-      { t0: 35.8, t1: 39.2, jp: '邪悪なるものが' },
-      { t0: 39.4, t1: 43.2, jp: '目を覚まし' },
-      { t0: 43.5, t1: 47.0, jp: 'そして' },
-      { t0: 59.8, t1: 63.0, jp: 'だが　希望は消えない' },
-      { t0: 75.2, t1: 79.0, jp: '伝説の聖三角\n“トライフォース”' },
-      { t0: 79.2, t1: 82.8, jp: '三つの力を象徴する\n神の遺物' },
-      { t0: 83.2, t1: 86.8, jp: '“知恵”' },
-      { t0: 87.2, t1: 91.2, jp: '“力”' },
-      { t0: 119.8, t1: 123.0, jp: '時は来た' },
+      { t0: 1.2,  t1: 7.6,  text: '遥かなるハイラル王国' },
+      { t0: 10.2, t1: 16.6, text: '世界は　変わりゆく' },
+      { t0: 19.2, t1: 25.6, text: '伝説の聖三角　“トライフォース”' },
+      { t0: 28.2, t1: 34.6, text: 'そして──時は来た' },
     ];
 
-    const glCanvas = document.getElementById('glCanvas');
-    const artCanvas = document.getElementById('artCanvas');
-    const actx = artCanvas.getContext('2d');
-    const backdrop = new GLBackdrop(glCanvas);
-    const audio = new TrailerAudio();
-
-    let W = window.innerWidth, H = window.innerHeight;
-    function resize() {
-      W = window.innerWidth; H = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      backdrop.resize(W, H);
-      artCanvas.width = Math.floor(W * dpr);
-      artCanvas.height = Math.floor(H * dpr);
-      actx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    function getShot(t) {
-      for (const s of SHOTS) if (t >= s.t0 && t < s.t1) return s;
-      return SHOTS[SHOTS.length - 1];
-    }
-
-    function getGLScene(shot, p) {
-      if (shot.id === 8) {
-        if (p < 0.34) return 7; // Golden Highlands
-        if (p < 0.68) return 8; // Glowing Blue Mushroom Cave
-        return 3;               // Forest floor
-      }
-      return shot.gl;
-    }
-
-    function renderAt(t) {
-      const s = getShot(t);
-      const p = Math.max(0, Math.min(1, (t - s.t0) / Math.max(0.01, s.t1 - s.t0)));
-      const edgeIn = Math.min(1, (t - s.t0) / 0.32);
-      const edgeOut = Math.min(1, (s.t1 - t) / 0.32);
-      const fade = 1.0 - Math.min(edgeIn, edgeOut);
-
-      backdrop.render(t, p, getGLScene(s, p), fade);
-      drawCinemaLayer(actx, W, H, t, s, p, SUBTITLES);
-    }
-
-    // =========================================================================
-    // AUTOPLAY + AUTO-AUDIO UNLOCK + CONTROLS
-    // =========================================================================
+    const canvas = document.getElementById('glCanvas');
+    const loader = document.getElementById('loader');
+    const loaderBar = document.getElementById('loaderBar');
+    const loaderText = document.getElementById('loaderText');
+    const cutBadge = document.getElementById('cutBadge');
+    const cutBadgeTitle = document.getElementById('cutBadgeTitle');
+    const subtitleOverlay = document.getElementById('subtitleOverlay');
+    const liveStatus = document.getElementById('liveStatus');
+    const audioToast = document.getElementById('audioToast');
+    const chrome = document.getElementById('chrome');
+    const controls = document.getElementById('controls');
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');
+    const lockCutBtn = document.getElementById('lockCutBtn');
     const scrub = document.getElementById('scrub');
     const timeLabel = document.getElementById('timeLabel');
     const fsBtn = document.getElementById('fsBtn');
     const chipsDiv = document.getElementById('chips');
-    const audioToast = document.getElementById('audioToast');
-    const chrome = document.getElementById('chrome');
 
-    SHOTS.forEach((s) => {
-      const b = document.createElement('button');
-      b.className = 'chip'; b.textContent = s.label;
-      b.onclick = () => { curTime = s.t0; scrub.value = curTime; };
-      chipsDiv.appendChild(b);
+    // --- 1. Initialize WebGL2 PBR Renderer + HDR Post-Processing Composer ---
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
     });
+    const gl = renderer.getContext();
+    const supportsHalfFloat = renderer.capabilities.isWebGL2
+      ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+      : Boolean(gl.getExtension('EXT_color_buffer_half_float'));
+    const rtType = supportsHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
-    let playing = true, curTime = 0, lastTs = performance.now(), dimTimer = null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 1600);
+
+    // Non-MSAA FBO (samples: 0) avoids mid-pass multisample FBO invalidation during THREE.Water planar reflection pass
+    const composerTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, window.innerWidth),
+      Math.max(1, window.innerHeight),
+      { type: rtType, samples: 0 }
+    );
+
+    const composer = new EffectComposer(renderer, composerTarget);
+    const dummyScene = new THREE.Scene();
+    const renderPass = new RenderPass(dummyScene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)),
+      0.42,
+      0.58,
+      0.88
+    );
+    if (!supportsHalfFloat) {
+      bloomPass.renderTargetBright.texture.type = THREE.UnsignedByteType;
+      for (const rt of bloomPass.renderTargetsHorizontal) rt.texture.type = THREE.UnsignedByteType;
+      for (const rt of bloomPass.renderTargetsVertical) rt.texture.type = THREE.UnsignedByteType;
+    }
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    const fxaaPass = new ShaderPass(FXAAShader);
+    composer.addPass(fxaaPass);
+
+    const gradePass = new ShaderPass(CinemaGradeShader);
+    composer.addPass(gradePass);
+
+    let needsRender = true;
+
+    function syncChromeHeight() {
+      const h = chrome ? chrome.offsetHeight : 112;
+      document.documentElement.style.setProperty('--chrome-h', `${h}px`);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(syncChromeHeight).observe(chrome);
+    }
+
+    function onResize() {
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      const curDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(curDpr);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(curDpr);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w * curDpr, h * curDpr);
+      fxaaPass.material.uniforms['resolution'].value.set(1 / (w * curDpr), 1 / (h * curDpr));
+      syncChromeHeight();
+      needsRender = true;
+    }
+    onResize();
+    window.addEventListener('resize', onResize);
+
+    // Yield helper to avoid long main-thread tasks during scene construction
+    const yieldFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+    // --- 2. Build & Pre-Compile All 4 High-Density 3D Prototype Cuts ---
+    const audio = new TrailerAudio();
+    const cuts = [];
+    const chipButtons = [];
+
+    const builders = [
+      { name: 'Cut 1: Hyrule Castle & Meadow...', fn: buildCutHyruleCastle },
+      { name: 'Cut 2: Great Deku Tree & Sacred Grove...', fn: buildCutDekuForest },
+      { name: 'Cut 3: Flooded Water Shrine...', fn: buildCutWaterShrine },
+      { name: 'Cut 4: Sky Islands Archipelago...', fn: buildCutSkyIslands },
+    ];
+
+    let playing = true;
+    let lockSingleCut = false;
+    let curTime = 0;
+    let lastTs = performance.now();
+    let isScrubbing = false;
+    let dimTimer = null;
+    let activeCutIdx = -1;
+
     function fmt(sec) {
-      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      const c = Math.max(0, Math.min(TOTAL_DURATION, sec));
+      const m = Math.floor(c / 60);
+      const s = Math.floor(c % 60);
       return `${m}:${String(s).padStart(2, '0')}`;
     }
+
     function bumpChrome() {
       chrome.classList.remove('dim');
+      cutBadge.classList.remove('dim');
+      document.body.classList.remove('chrome-dim');
       clearTimeout(dimTimer);
-      dimTimer = setTimeout(() => { if (playing) chrome.classList.add('dim'); }, 2800);
+      if (playing) {
+        dimTimer = setTimeout(() => {
+          if (playing && !chrome.matches(':hover') && !chrome.matches(':focus-within')) {
+            chrome.classList.add('dim');
+            cutBadge.classList.add('dim');
+            document.body.classList.add('chrome-dim');
+          }
+        }, 3200);
+      }
     }
-    window.addEventListener('mousemove', bumpChrome);
+    window.addEventListener('pointermove', bumpChrome);
+    window.addEventListener('pointerdown', bumpChrome);
+
+    let loggedErrors = 0;
+    function safeRenderAt(t) {
+      if (cuts.length === 0) return;
+      try {
+        renderAt(t);
+      } catch (err) {
+        if (loggedErrors < 5) {
+          loggedErrors++;
+          console.error('[RenderError]', err);
+        }
+      }
+    }
+
+    function seekTo(t) {
+      curTime = Math.max(0, Math.min(TOTAL_DURATION - 0.01, t));
+      scrub.value = curTime;
+      timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+      audio.onSeek(curTime);
+      needsRender = true;
+      safeRenderAt(curTime);
+      needsRender = false;
+      bumpChrome();
+    }
+
+    function togglePlay() {
+      playing = !playing;
+      lastTs = performance.now();
+      audio.setPlaying(playing);
+      playBtn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';
+      playBtn.setAttribute('aria-label', playing ? '一時停止' : '再生');
+      if (!playing) {
+        chrome.classList.remove('dim');
+        cutBadge.classList.remove('dim');
+        document.body.classList.remove('chrome-dim');
+        clearTimeout(dimTimer);
+        safeRenderAt(curTime);
+        needsRender = false;
+      } else {
+        needsRender = true;
+        bumpChrome();
+      }
+    }
+
+    function syncAudioBtn(on) {
+      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音OFF';
+      audioBtn.classList.toggle('active', on);
+      audioBtn.setAttribute('aria-label', on ? '音ON（クリックでミュート）' : '音OFF（クリックで音声再開）');
+    }
+
+    function toggleAudio() {
+      const on = audio.toggle();
+      syncAudioBtn(on);
+      if (on) audioToast.classList.add('hidden');
+      liveStatus.textContent = on ? '音声オン' : '音声オフ';
+    }
+
+    function toggleLockCut() {
+      lockSingleCut = !lockSingleCut;
+      lockCutBtn.setAttribute('aria-pressed', String(lockSingleCut));
+      lockCutBtn.textContent = lockSingleCut ? '🔂 カット固定: ON' : '🔁 カット固定: OFF';
+      liveStatus.textContent = lockSingleCut ? '現在のカットを単体ループ固定しました' : '4カット連続再生に戻しました';
+      needsRender = true;
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    document.addEventListener('fullscreenchange', () => {
+      fsBtn.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+    });
 
     function tryAutoAudio() {
       try {
         audio.enable();
-        audioBtn.textContent = '🔊 音ON';
-        audioBtn.classList.add('active');
+        syncAudioBtn(true);
         if (audio.ctx && audio.ctx.state === 'suspended') {
           audioToast.classList.remove('hidden');
           const unlock = () => {
             if (audio.enabled && audio.ctx) {
-              audio.ctx.resume().then(() => audioToast.classList.add('hidden')).catch(() => {});
+              audio.ctx.resume().then(() => {
+                audio.onSeek(curTime);
+                audioToast.classList.add('hidden');
+              }).catch(() => {});
             } else {
               audioToast.classList.add('hidden');
             }
           };
           window.addEventListener('pointerdown', unlock, { once: true });
           window.addEventListener('keydown', unlock, { once: true });
+          audioToast.addEventListener('click', unlock, { once: true });
         } else {
           audioToast.classList.add('hidden');
         }
@@ -212,38 +670,217 @@
         audioToast.classList.remove('hidden');
       }
     }
-    tryAutoAudio();
-    bumpChrome();
 
-    playBtn.onclick = () => {
-      playing = !playing; lastTs = performance.now();
-      playBtn.textContent = playing ? '⏸ 一時停止' : '▶ 再生';
-    };
-    audioBtn.onclick = () => {
-      const on = audio.toggle();
-      audioBtn.textContent = on ? '🔊 音ON' : '🔇 音ON';
-      audioBtn.classList.toggle('active', on);
-      if (on) audioToast.classList.add('hidden');
-    };
-    scrub.oninput = () => { curTime = Number(scrub.value) || 0; };
-    fsBtn.onclick = () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-      else document.exitFullscreen().catch(() => {});
-    };
+    playBtn.addEventListener('click', togglePlay);
+    audioBtn.addEventListener('click', toggleAudio);
+    lockCutBtn.addEventListener('click', toggleLockCut);
+    fsBtn.addEventListener('click', toggleFullscreen);
 
-    function loop(now) {
-      const dt = Math.min(0.1, (now - lastTs) / 1000); lastTs = now;
-      if (playing) {
-        curTime += dt;
-        if (curTime >= DURATION) curTime = 0;
-        scrub.value = curTime;
+    scrub.addEventListener('pointerdown', () => { isScrubbing = true; });
+    window.addEventListener('pointerup', () => { isScrubbing = false; });
+    window.addEventListener('pointercancel', () => { isScrubbing = false; });
+    scrub.addEventListener('input', () => {
+      curTime = Math.max(0, Math.min(TOTAL_DURATION - 0.01, Number(scrub.value) || 0));
+      timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+      audio.onSeek(curTime);
+      safeRenderAt(curTime);
+      needsRender = false;
+      bumpChrome();
+    });
+    scrub.addEventListener('change', () => { isScrubbing = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const active = document.activeElement;
+      const isControl = active && (active.tagName === 'BUTTON' || active.tagName === 'INPUT');
+
+      if (e.key === ' ' && !isControl) {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleAudio();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        toggleLockCut();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        const idx = Number(e.key) - 1;
+        if (idx < cuts.length) seekTo(idx * CUT_DURATION + (playing ? 0.25 : 4.2));
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active !== scrub && !controls.contains(active)) {
+        e.preventDefault();
+        seekTo(curTime + (e.key === 'ArrowRight' ? 2.5 : -2.5));
       }
-      timeLabel.textContent = `${fmt(curTime)} / 2:19`;
-      renderAt(curTime);
-      audio.update(curTime, getShot(curTime).id, playing);
+    });
+
+    // Roving tabindex fallback for toolbar
+    if (!('focusGroup' in HTMLElement.prototype)) {
+      const items = Array.from(controls.querySelectorAll('button, input'));
+      items.forEach((el, i) => { el.tabIndex = i ? -1 : 0; });
+      controls.addEventListener('focusin', ({ target }) => {
+        if (items.includes(target)) items.forEach((el) => { el.tabIndex = el === target ? 0 : -1; });
+      });
+      controls.addEventListener('keydown', (e) => {
+        if (e.target === scrub && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        const idx = items.indexOf(document.activeElement);
+        if (step !== 0 && idx !== -1) {
+          e.preventDefault();
+          items[(idx + step + items.length) % items.length].focus();
+        }
+      });
+    }
+
+    function renderAt(t) {
+      const idx = Math.min(cuts.length - 1, Math.floor(t / CUT_DURATION));
+      const cut = cuts[idx];
+      const cutT0 = idx * CUT_DURATION;
+      const cutT1 = cutT0 + CUT_DURATION;
+      const localP = Math.max(0, Math.min(1, (t - cutT0) / CUT_DURATION));
+
+      if (idx !== activeCutIdx) {
+        activeCutIdx = idx;
+        renderPass.scene = cut.scene;
+        renderer.shadowMap.needsUpdate = true;
+        camera.fov = cut.fov;
+        camera.updateProjectionMatrix();
+        bloomPass.strength = cut.bloomStrength;
+        gradePass.uniforms.uTint.value.copy(cut.gradeTint);
+        gradePass.uniforms.uVignette.value = cut.vignette;
+        cutBadgeTitle.textContent = cut.label;
+
+        chipButtons.forEach((btn, i) => {
+          const cur = i === idx;
+          btn.classList.toggle('active', cur);
+          if (cur) btn.setAttribute('aria-current', 'step');
+          else btn.removeAttribute('aria-current');
+        });
+      }
+
+      // Smooth cinema fade at cut transitions (disabled during scrub, pause, or single-cut lock)
+      let fade = 0;
+      if (playing && !isScrubbing && !lockSingleCut) {
+        const fIn = Math.min(1, (t - cutT0) / 0.34);
+        const fOut = Math.min(1, (cutT1 - t) / 0.34);
+        fade = 1.0 - Math.min(fIn, fOut);
+      }
+      gradePass.uniforms.uTime.value = t;
+      gradePass.uniforms.uFade.value = fade;
+
+      // Update active 3D scene uniforms, water reflections, particles & camera rig
+      cut.update(t, localP, camera);
+      composer.render();
+
+      // Update HTML trailer subtitle overlay
+      let subStr = '';
+      for (const s of SUBTITLES) {
+        if (t >= s.t0 && t <= s.t1) {
+          subStr = s.text;
+          break;
+        }
+      }
+      if (subStr) {
+        if (subtitleOverlay.textContent !== subStr) subtitleOverlay.textContent = subStr;
+        subtitleOverlay.classList.add('visible');
+      } else {
+        subtitleOverlay.classList.remove('visible');
+      }
+    }
+
+    async function boot() {
+      for (let i = 0; i < builders.length; i++) {
+        loaderText.textContent = `BUILDING 3D SCENE (${i + 1}/4): ${builders[i].name}`;
+        loaderBar.style.width = `${Math.round(((i + 0.3) / builders.length) * 100)}%`;
+        await yieldFrame();
+
+        const cut = builders[i].fn(renderer);
+        cut.update(0.1, 0.05, camera);
+        renderer.compile(cut.scene, camera);
+        cuts.push(cut);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = cut.label;
+        btn.title = `${cut.subtitle} (キー ${i + 1})`;
+        btn.addEventListener('click', () => {
+          seekTo(i * CUT_DURATION + (playing ? 0.25 : 4.2));
+          liveStatus.textContent = `カット切替: ${cut.label}`;
+        });
+        chipsDiv.appendChild(btn);
+        chipButtons.push(btn);
+
+        loaderBar.style.width = `${Math.round(((i + 1) / builders.length) * 100)}%`;
+        await yieldFrame();
+      }
+
+      loader.classList.add('done');
+      setTimeout(() => { loader.style.display = 'none'; }, 420);
+
+      // Expose lightweight QA hook for deterministic frame inspection
+      window.__cinemaQA = {
+        seekTo,
+        pause: () => { if (playing) togglePlay(); },
+        play: () => { if (!playing) togglePlay(); },
+        getState: () => ({ curTime, playing, activeCutIdx, supportsHalfFloat }),
+      };
+
+      syncChromeHeight();
+      tryAutoAudio();
+      bumpChrome();
+      lastTs = performance.now();
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+
+        const dt = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+        lastTs = now;
+
+        if (playing) {
+          const curIdx = Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION));
+          const cutStart = curIdx * CUT_DURATION;
+          const cutEnd = cutStart + CUT_DURATION;
+
+          curTime += dt;
+          if (lockSingleCut) {
+            if (curTime >= cutEnd) curTime = cutStart + 0.01;
+          } else if (curTime >= TOTAL_DURATION) {
+            curTime = 0;
+            audio.onSeek(0);
+          }
+
+          if (!isScrubbing) {
+            scrub.value = curTime;
+          }
+          timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+          safeRenderAt(curTime);
+          needsRender = false;
+        } else if (needsRender) {
+          timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+          safeRenderAt(curTime);
+          needsRender = false;
+        }
+
+        try {
+          const activeId = cuts[Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION))].id;
+          audio.update(curTime, activeId, playing);
+        } catch (err) {
+          if (loggedErrors < 5) {
+            loggedErrors++;
+            console.error('[AudioError]', err);
+          }
+        }
+      }
       requestAnimationFrame(loop);
     }
-    requestAnimationFrame(loop);
+
+    boot();
   </script>
 </body>
 </html>

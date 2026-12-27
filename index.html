@@ -343,8 +343,8 @@
     <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
     <div id="cutBadge" aria-hidden="true">
-      <span class="badge-kicker">3D VFX PROTOTYPE &bull;</span>
-      <strong id="cutBadgeTitle">01 ハイラル城と大平原</strong>
+      <span class="badge-kicker">3D VFX TRAILER (8/13) &bull;</span>
+      <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
     <div id="subtitleOverlay" aria-live="polite"></div>
@@ -373,15 +373,15 @@
       <span role="separator" aria-orientation="vertical"></span>
       <div class="scrub-wrap">
         <label for="scrub" class="visually-hidden">再生位置</label>
-        <input id="scrub" type="range" min="0" max="36" step="0.02" value="0" />
-        <span id="timeLabel">0:00 / 0:36</span>
+        <input id="scrub" type="range" min="0" max="72" step="0.02" value="0" />
+        <span id="timeLabel">0:00 / 1:12</span>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
       <button id="fsBtn" type="button" aria-pressed="false" title="全画面切替 (F)">⛶ 全画面</button>
     </div>
 
-    <nav aria-label="試作4カット切替">
-      <div class="chips" id="chips" tabindex="0" role="region" aria-label="試作4カット一覧 (数字キー 1〜4 で直接切替)"></div>
+    <nav aria-label="全8カット切替">
+      <div class="chips" id="chips" tabindex="0" role="region" aria-label="3Dシーン8カット一覧 (数字キー 1〜8 で直接切替)"></div>
     </nav>
   </footer>
 
@@ -401,19 +401,29 @@
     import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
-    import { CinemaGradeShader } from './materials_vfx.js?v=3.1';
-    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=3.1';
-    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=3.1';
-    import { TrailerAudio } from './audio.js?v=3.1';
+    import { CinemaGradeShader } from './materials_vfx.js?v=4.1';
+    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=4.1';
+    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=4.1';
+    import {
+      buildCutAlpineCloudSea,
+      buildCutForestWaterfall,
+      buildCutBloodMoon,
+      buildCutRuinedCastle,
+    } from './cuts_drama_batch2.js?v=4.1';
+    import { TrailerAudio } from './audio.js?v=4.1';
 
     const CUT_DURATION = 9.0;
-    const TOTAL_DURATION = CUT_DURATION * 4; // 36.0s high-density 4-cut showcase
+    const TOTAL_DURATION = CUT_DURATION * 8; // 72.0s (8 high-density 3D cuts)
 
     const SUBTITLES = [
-      { t0: 1.2,  t1: 7.6,  text: '遥かなるハイラル王国' },
-      { t0: 10.2, t1: 16.6, text: '世界は　変わりゆく' },
-      { t0: 19.2, t1: 25.6, text: '伝説の聖三角　“トライフォース”' },
-      { t0: 28.2, t1: 34.6, text: 'そして──時は来た' },
+      { t0: 1.2,  t1: 7.6,  text: 'はるか古の物語──' },
+      { t0: 10.2, t1: 16.6, text: '遥かなるハイラル王国' },
+      { t0: 19.2, t1: 25.6, text: '世界は　変わりゆく' },
+      { t0: 28.2, t1: 34.6, text: '運命に導かれし者たち' },
+      { t0: 37.2, t1: 43.6, text: '紅き月が昇るとき' },
+      { t0: 46.2, t1: 52.6, text: '厄災の炎が　大地を覆う' },
+      { t0: 55.2, t1: 61.6, text: '伝説の聖三角　“トライフォース”' },
+      { t0: 64.2, t1: 70.6, text: 'そして──時は来た' },
     ];
 
     const canvas = document.getElementById('glCanvas');
@@ -524,16 +534,20 @@
     // Yield helper to avoid long main-thread tasks during scene construction
     const yieldFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-    // --- 2. Build & Pre-Compile All 4 High-Density 3D Prototype Cuts ---
+    // --- 2. Build & Pre-Compile All 8 High-Density 3D Cuts ---
     const audio = new TrailerAudio();
     const cuts = [];
     const chipButtons = [];
 
     const builders = [
-      { name: 'Cut 1: Hyrule Castle & Meadow...', fn: buildCutHyruleCastle },
-      { name: 'Cut 2: Great Deku Tree & Sacred Grove...', fn: buildCutDekuForest },
-      { name: 'Cut 3: Flooded Water Shrine...', fn: buildCutWaterShrine },
-      { name: 'Cut 4: Sky Islands Archipelago...', fn: buildCutSkyIslands },
+      { name: 'Cut 1: Alpine Cloud-Sea Opening...', fn: buildCutAlpineCloudSea },
+      { name: 'Cut 2: Hyrule Castle & Meadow...', fn: buildCutHyruleCastle },
+      { name: 'Cut 3: Great Deku Tree & Sacred Grove...', fn: buildCutDekuForest },
+      { name: 'Cut 4: Forest Waterfall & Three Riders...', fn: buildCutForestWaterfall },
+      { name: 'Cut 5: Blood Moon Over Gothic Spires...', fn: buildCutBloodMoon },
+      { name: 'Cut 6: Ruined Castle & Calamity Fire...', fn: buildCutRuinedCastle },
+      { name: 'Cut 7: Flooded Water Shrine...', fn: buildCutWaterShrine },
+      { name: 'Cut 8: Sky Islands Archipelago...', fn: buildCutSkyIslands },
     ];
 
     let playing = true;
@@ -550,6 +564,7 @@
       const s = Math.floor(c % 60);
       return `${m}:${String(s).padStart(2, '0')}`;
     }
+    const TOTAL_FMT = fmt(TOTAL_DURATION);
 
     function bumpChrome() {
       chrome.classList.remove('dim');
@@ -585,7 +600,7 @@
     function seekTo(t) {
       curTime = Math.max(0, Math.min(TOTAL_DURATION - 0.01, t));
       scrub.value = curTime;
-      timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+      timeLabel.textContent = `${fmt(curTime)} / ${TOTAL_FMT}`;
       audio.onSeek(curTime);
       needsRender = true;
       safeRenderAt(curTime);
@@ -629,7 +644,7 @@
       lockSingleCut = !lockSingleCut;
       lockCutBtn.setAttribute('aria-pressed', String(lockSingleCut));
       lockCutBtn.textContent = lockSingleCut ? '🔂 カット固定: ON' : '🔁 カット固定: OFF';
-      liveStatus.textContent = lockSingleCut ? '現在のカットを単体ループ固定しました' : '4カット連続再生に戻しました';
+      liveStatus.textContent = lockSingleCut ? '現在のカットを単体ループ固定しました' : `${cuts.length}カット連続再生に戻しました`;
       needsRender = true;
     }
 
@@ -681,7 +696,7 @@
     window.addEventListener('pointercancel', () => { isScrubbing = false; });
     scrub.addEventListener('input', () => {
       curTime = Math.max(0, Math.min(TOTAL_DURATION - 0.01, Number(scrub.value) || 0));
-      timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+      timeLabel.textContent = `${fmt(curTime)} / ${TOTAL_FMT}`;
       audio.onSeek(curTime);
       safeRenderAt(curTime);
       needsRender = false;
@@ -709,10 +724,12 @@
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
-      } else if (['1', '2', '3', '4'].includes(e.key)) {
-        e.preventDefault();
+      } else if (/^[1-9]$/.test(e.key)) {
         const idx = Number(e.key) - 1;
-        if (idx < cuts.length) seekTo(idx * CUT_DURATION + (playing ? 0.25 : 4.2));
+        if (idx < cuts.length) {
+          e.preventDefault();
+          seekTo(idx * CUT_DURATION + (playing ? 0.25 : 4.2));
+        }
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active !== scrub && !controls.contains(active)) {
         e.preventDefault();
         seekTo(curTime + (e.key === 'ArrowRight' ? 2.5 : -2.5));
@@ -795,11 +812,12 @@
 
     async function boot() {
       for (let i = 0; i < builders.length; i++) {
-        loaderText.textContent = `BUILDING 3D SCENE (${i + 1}/4): ${builders[i].name}`;
+        loaderText.textContent = `BUILDING 3D SCENE (${i + 1}/${builders.length}): ${builders[i].name}`;
         loaderBar.style.width = `${Math.round(((i + 0.3) / builders.length) * 100)}%`;
         await yieldFrame();
 
         const cut = builders[i].fn(renderer);
+        cut.label = `${String(i + 1).padStart(2, '0')} ${cut.title || cut.label}`;
         cut.update(0.1, 0.05, camera);
         renderer.compile(cut.scene, camera);
         cuts.push(cut);
@@ -828,7 +846,7 @@
         seekTo,
         pause: () => { if (playing) togglePlay(); },
         play: () => { if (!playing) togglePlay(); },
-        getState: () => ({ curTime, playing, activeCutIdx, supportsHalfFloat }),
+        getState: () => ({ curTime, playing, activeCutIdx, totalCuts: cuts.length, supportsHalfFloat }),
       };
 
       syncChromeHeight();
@@ -858,18 +876,18 @@
           if (!isScrubbing) {
             scrub.value = curTime;
           }
-          timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+          timeLabel.textContent = `${fmt(curTime)} / ${TOTAL_FMT}`;
           safeRenderAt(curTime);
           needsRender = false;
         } else if (needsRender) {
-          timeLabel.textContent = `${fmt(curTime)} / 0:36`;
+          timeLabel.textContent = `${fmt(curTime)} / ${TOTAL_FMT}`;
           safeRenderAt(curTime);
           needsRender = false;
         }
 
         try {
-          const activeId = cuts[Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION))].id;
-          audio.update(curTime, activeId, playing);
+          const activeCut = cuts[Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION))];
+          audio.update(curTime, activeCut.audioKey || activeCut.id, playing);
         } catch (err) {
           if (loggedErrors < 5) {
             loggedErrors++;

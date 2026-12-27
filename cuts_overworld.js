@@ -17,7 +17,7 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=3.1';
+} from './materials_vfx.js?v=4.1';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -178,7 +178,7 @@ export function createDisplacedBoulder(radius, mat, seed = 1) {
 }
 
 // --- Soft Depth-Faded Valley Mist Ribbon ---
-function createMistPlane(width, height, color = 0xdbe9f4, opacity = 0.28) {
+export function createMistPlane(width, height, color = 0xdbe9f4, opacity = 0.28) {
   const pbr = getSharedPBR();
   const mat = new THREE.MeshBasicMaterial({
     map: pbr.bokehTex,
@@ -584,8 +584,10 @@ export function buildCutHyruleCastle(renderer) {
   };
 
   return {
-    id: 1,
-    label: '01 ハイラル城と大平原',
+    id: 2,
+    audioKey: 'hyrule',
+    title: 'ハイラル城と大平原',
+    label: '02 ハイラル城と大平原',
     subtitle: '白亜のハイラル城と湖上の大石橋・風に波打つ大草原',
     scene,
     fov: 42,
@@ -1015,8 +1017,10 @@ export function buildCutDekuForest(renderer) {
   };
 
   return {
-    id: 2,
-    label: '02 太古のデクの森と聖なる台座',
+    id: 3,
+    audioKey: 'deku',
+    title: '太古のデクの森と聖なる台座',
+    label: '03 太古のデクの森と聖なる台座',
     subtitle: '木漏れ日のゴッドレイ・妖精が舞う退魔の剣とデクの樹',
     scene,
     fov: 39,

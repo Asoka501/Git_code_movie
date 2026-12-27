@@ -418,7 +418,7 @@ export class TrailerAudio {
     o.start(t0); o.stop(t0 + 0.25);
   }
 
-  update(t, cutId, playing) {
+  update(t, cutKey, playing) {
     this.setPlaying(playing);
     if (!this.enabled || !this.ctx || !playing || this.ctx.state !== 'running') return;
 
@@ -429,56 +429,103 @@ export class TrailerAudio {
     const now = this.ctx.currentTime;
     this.windFilter.frequency.setTargetAtTime(340 + Math.sin(t * 0.42) * 120, now, 0.35);
 
-    if (cutId !== this.curCut) {
-      this.curCut = cutId;
+    if (cutKey !== this.curCut) {
+      this.curCut = cutKey;
 
-      // Tailored harmonic voicings for the 4 high-density prototype cuts
+      // Tailored harmonic voicings for all 8 chronological 3D cuts
       const stringChords = {
-        1: [43, 50, 55, 59, 62], // Cut 1: Gmaj7 open heroic Hyrule vista
-        2: [38, 45, 52, 57, 64], // Cut 2: Dadd9 mysterious emerald Deku grove
-        3: [36, 43, 50, 55, 60], // Cut 3: Csus2 flooded subterranean water sanctuary
-        4: [46, 53, 58, 62, 69], // Cut 4: Bbmaj9 soaring golden sky islands
+        alpine:    [38, 45, 50, 57, 64], // Cut 01: Dsus2/A open soaring alpine dawn
+        hyrule:    [43, 50, 55, 59, 62], // Cut 02: Gmaj7 noble Hyrule Kingdom vista
+        deku:      [38, 45, 52, 57, 64], // Cut 03: Dadd9 mysterious emerald Deku grove
+        waterfall: [40, 47, 52, 56, 63], // Cut 04: Emaj9 lush gorge waterfall & riders
+        bloodmoon: [36, 43, 48, 51, 55], // Cut 05: Cm(b9) ominous crimson Blood Moon
+        ruins:     [33, 40, 45, 48, 52], // Cut 06: Am9 tragic smoldering castle ruins
+        shrine:    [36, 43, 50, 55, 60], // Cut 07: Csus2 flooded subterranean water sanctuary
+        sky:       [46, 53, 58, 62, 69], // Cut 08: Bbmaj9 soaring golden sky islands
       };
       const choirChords = {
-        1: [55, 59, 62, 67],
-        2: [52, 57, 61, 64],
-        3: [55, 60, 64, 67],
-        4: [58, 62, 65, 70],
+        alpine:    [57, 62, 66, 69],
+        hyrule:    [55, 59, 62, 67],
+        deku:      [52, 57, 61, 64],
+        waterfall: [56, 59, 64, 68],
+        bloodmoon: [48, 51, 55, 61],
+        ruins:     [52, 57, 60, 64],
+        shrine:    [55, 60, 64, 67],
+        sky:       [58, 62, 65, 70],
       };
 
-      const sc = stringChords[cutId] || stringChords[1];
+      const sc = stringChords[cutKey] || stringChords.hyrule;
       this.strings.forEach((trio, i) => {
         const hz = this._hz(sc[i]);
         trio.forEach((o) => o.frequency.setTargetAtTime(hz, now, 0.65));
       });
 
-      const cc = choirChords[cutId] || choirChords[1];
+      const cc = choirChords[cutKey] || choirChords.hyrule;
       this.choirVoices.forEach((pair, i) => {
         const hz = this._hz(cc[i]);
         pair.forEach((o) => o.frequency.setTargetAtTime(hz, now, 0.70));
       });
 
-      this.strGain.gain.setTargetAtTime(cutId === 4 ? 0.62 : 0.48, now, 0.6);
-      this.strFilter.frequency.setTargetAtTime(cutId === 1 || cutId === 4 ? 760 : 520, now, 0.6);
-      this.choirGain.gain.setTargetAtTime(cutId === 3 || cutId === 4 ? 0.48 : 0.28, now, 0.7);
+      const isEpic = cutKey === 'sky' || cutKey === 'bloodmoon';
+      const isBright = cutKey === 'alpine' || cutKey === 'hyrule' || cutKey === 'sky' || cutKey === 'waterfall';
+      this.strGain.gain.setTargetAtTime(isEpic ? 0.60 : 0.48, now, 0.6);
+      this.strFilter.frequency.setTargetAtTime(isBright ? 760 : cutKey === 'bloodmoon' ? 430 : 520, now, 0.6);
+      this.choirGain.gain.setTargetAtTime(
+        (cutKey === 'shrine' || cutKey === 'sky' || cutKey === 'bloodmoon') ? 0.48 : 0.30,
+        now,
+        0.7
+      );
 
-      this.windGain.gain.setTargetAtTime(cutId === 1 || cutId === 4 ? 0.34 : 0.06, now, 0.5);
-      this.waterGain.gain.setTargetAtTime(cutId === 3 ? 0.36 : cutId === 2 ? 0.14 : 0.04, now, 0.5);
+      this.windGain.gain.setTargetAtTime(
+        (cutKey === 'alpine' || cutKey === 'sky') ? 0.42
+          : (cutKey === 'hyrule' || cutKey === 'bloodmoon' || cutKey === 'ruins') ? 0.24
+          : 0.06,
+        now,
+        0.5
+      );
+      this.waterGain.gain.setTargetAtTime(
+        cutKey === 'waterfall' ? 0.44
+          : cutKey === 'shrine' ? 0.36
+          : cutKey === 'deku' ? 0.14
+          : 0.03,
+        now,
+        0.5
+      );
 
-      // Cut entrance motifs
-      if (cutId === 1) {
+      // Cut entrance orchestral & dramatic cues
+      if (cutKey === 'alpine') {
+        this._timpani(38, 0.28, 2.6);
+        [62, 69, 74, 76, 81].forEach((n, idx) => this._harp(n, 0.11, 3.4, idx * 0.16));
+        this._horn(57, 0.15, 2.2, 0.6);
+        this._horn(62, 0.17, 2.8, 2.4);
+      } else if (cutKey === 'hyrule') {
         this._timpani(43, 0.30, 2.2);
         [55, 62, 67, 71, 74].forEach((n, idx) => this._harp(n, 0.12, 3.0, idx * 0.14));
         this._horn(55, 0.14, 1.4, 0.4);
         this._horn(62, 0.17, 2.6, 1.7);
-      } else if (cutId === 2) {
+      } else if (cutKey === 'deku') {
         [64, 69, 74, 76, 81].forEach((n, idx) => this._harp(n, 0.11, 3.2, idx * 0.18));
         this._piano(76, 0.16, 3.8, 0.8);
         this._piano(74, 0.14, 3.6, 2.2);
-      } else if (cutId === 3) {
+      } else if (cutKey === 'waterfall') {
+        this._timpani(40, 0.26, 2.0);
+        [59, 64, 68, 71, 76].forEach((n, idx) => this._harp(n, 0.12, 2.8, idx * 0.12));
+        this._horn(59, 0.14, 1.8, 0.5);
+        this._horn(64, 0.16, 2.4, 2.1);
+      } else if (cutKey === 'bloodmoon') {
+        this._timpani(36, 0.42, 2.6);
+        this._timpani(36, 0.34, 2.2, 1.8);
+        this._horn(48, 0.18, 2.8, 0.3);
+        this._horn(49, 0.17, 3.0, 2.6); // Ominous Phrygian b2 tension
+      } else if (cutKey === 'ruins') {
+        this._timpani(33, 0.32, 2.8);
+        this._piano(69, 0.15, 4.0, 0.4);
+        this._piano(64, 0.14, 3.8, 1.7);
+        this._piano(60, 0.15, 4.2, 3.1);
+      } else if (cutKey === 'shrine') {
         this._timpani(36, 0.26, 2.4);
         [60, 67, 72, 74, 79].forEach((n, idx) => this._harp(n, 0.12, 3.4, idx * 0.15));
-      } else if (cutId === 4) {
+      } else if (cutKey === 'sky') {
         this._timpani(46, 0.36, 2.5);
         this._horn(58, 0.15, 1.4, 0.2);
         this._horn(65, 0.18, 1.6, 1.5);
@@ -492,24 +539,28 @@ export class TrailerAudio {
     if (step !== this.lastStep) {
       this.lastStep = step;
       const motifs = {
-        1: [74, 79, 83, 79, 74, 71],
-        2: [81, 76, 74, 81, 85, 76],
-        3: [79, 84, 74, 86, 79, 72],
-        4: [82, 86, 89, 86, 81, 86],
+        alpine:    [74, 76, 81, 76, 74, 69],
+        hyrule:    [74, 79, 83, 79, 74, 71],
+        deku:      [81, 76, 74, 81, 85, 76],
+        waterfall: [76, 80, 83, 80, 76, 71],
+        bloodmoon: [67, 68, 63, 60, 67, 61],
+        ruins:     [69, 64, 60, 64, 67, 60],
+        shrine:    [79, 84, 74, 86, 79, 72],
+        sky:       [82, 86, 89, 86, 81, 86],
       };
-      const seq = motifs[cutId] || motifs[1];
+      const seq = motifs[cutKey] || motifs.hyrule;
       if (step % 2 === 0) {
-        this._piano(seq[step % seq.length], 0.11, 3.4);
+        this._piano(seq[step % seq.length], cutKey === 'bloodmoon' ? 0.09 : 0.11, 3.4);
       } else {
-        this._harp(seq[(step + 2) % seq.length], 0.09, 2.8);
+        this._harp(seq[(step + 2) % seq.length], cutKey === 'bloodmoon' ? 0.07 : 0.09, 2.8);
       }
     }
 
-    if (cutId === 3) {
+    if (cutKey === 'shrine' || cutKey === 'waterfall') {
       const drip = Math.floor(t / 1.55);
       if (drip !== this.lastDrip) {
         this.lastDrip = drip;
-        this._drip(1150 + (drip % 4) * 180, 0.05);
+        this._drip(1150 + (drip % 4) * 180, cutKey === 'shrine' ? 0.05 : 0.035);
       }
     }
 

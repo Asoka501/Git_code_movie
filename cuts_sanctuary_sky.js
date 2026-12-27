@@ -18,11 +18,11 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=3.1';
-import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=3.1';
+} from './materials_vfx.js?v=4.1';
+import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=4.1';
 
 // --- Helper: Translucent Scrolling GLSL Waterfall Curtain ---
-function createWaterfallCurtain(width, height, color = new THREE.Color(0x7ee8ff), opacity = 0.55) {
+export function createWaterfallCurtain(width, height, color = new THREE.Color(0x7ee8ff), opacity = 0.55) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -419,8 +419,10 @@ export function buildCutWaterShrine(renderer) {
   };
 
   return {
-    id: 3,
-    label: '03 蒼き地下神殿・水の聖域',
+    id: 7,
+    audioKey: 'shrine',
+    title: '蒼き地下神殿・水の聖域',
+    label: '07 蒼き地下神殿・水の聖域',
     subtitle: '鏡面の水床に映る黒曜石の列柱・脈動する古代ルーンと聖三角',
     scene,
     fov: 35,
@@ -839,8 +841,10 @@ export function buildCutSkyIslands(renderer) {
   scene.add(skyMotes);
 
   return {
-    id: 4,
-    label: '04 雲海を割る空島遺跡と退魔の剣',
+    id: 8,
+    audioKey: 'sky',
+    title: '雲海を割る空島遺跡と退魔の剣',
+    label: '08 雲海を割る空島遺跡と退魔の剣',
     subtitle: '黄金の雲海を見下ろす古代の円環遺跡・風に靡く空島の祭壇',
     scene,
     fov: 40,

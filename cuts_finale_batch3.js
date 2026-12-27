@@ -18,14 +18,16 @@ import {
   bakeSkyEnvironment,
   createVolumetricGodRay,
   createWindGrassField,
+  createSculptedHead,
+  createDrapedTorso,
   createBokehParticles,
-} from './materials_vfx.js?v=5.0';
-import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=7.0';
+} from './materials_vfx.js?v=11.0';
+import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
 import {
   createNaturalCarvedRockMaterial,
   createFireFlames,
   createSmokePlume,
-} from './cuts_drama_batch2.js?v=7.0';
+} from './cuts_drama_batch2.js?v=11.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -57,10 +59,10 @@ export function buildCutHoodedHero(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.78;
 
-  const hemi = new THREE.HemisphereLight(0xaad2ec, 0x2a3622, 0.65);
+  const hemi = new THREE.HemisphereLight(0x6b8da6, 0x10180e, 0.22);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffe2a6, 3.6);
+  const sun = new THREE.DirectionalLight(0xf2d69e, 2.05);
   sun.position.copy(sunDir).multiplyScalar(180);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -74,7 +76,7 @@ export function buildCutHoodedHero(renderer) {
   scene.add(sun);
 
   // Warm front-right fill bounce so the Hylian Shield crest & woven green cloak detail read vividly
-  const heroFill = new THREE.PointLight(0xffdca2, 10.5, 16, 1.4);
+  const heroFill = new THREE.PointLight(0xe8c896, 2.6, 12, 1.6);
   heroFill.position.set(2.4, 3.2, 2.2);
   scene.add(heroFill);
 
@@ -167,65 +169,54 @@ export function buildCutHoodedHero(renderer) {
     heroGrp.add(leg);
   }
 
-  // Belted tunic torso + sculpted shoulders + hooded mantle
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.78, 18), tunicMat);
-  torso.position.y = 1.28;
-  torso.castShadow = true;
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.10, 18), leatherMat);
-  belt.position.y = 0.98;
-  const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.36, 18), cloakGreenMat);
-  mantle.position.y = 1.56;
-  mantle.castShadow = true;
+  // V11 Sculpted draped tunic torso + layered forest hood + natural non-emissive Link face (ref 08_066)
+  const torsoGrp = createDrapedTorso({
+    tunicColor: 0x1b3324,
+    mantleColor: 0x14291c,
+    leatherColor: 0x2c1d13,
+    metalColor: 0xb89648,
+    scale: 1.02,
+  });
+  torsoGrp.position.y = 1.24;
+  torsoGrp.rotation.y = Math.PI; // -Z faces the dawn valley
 
-  // Articulated Head + Heroic Front Face + Animated Hood-Lift Pivot (for 1:04-1:07 Link Face Reveal!)
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe9c49e, roughness: 0.60 });
-  const eyeBlueMat = new THREE.MeshStandardMaterial({ color: 0x3b8ed6, emissive: 0x164470, emissiveIntensity: 0.45, roughness: 0.18 });
-  const browMat = new THREE.MeshStandardMaterial({ color: 0x8a6d32, roughness: 0.72 });
+  const faceGrp = createSculptedHead({
+    skinColor: 0xd9b28c,
+    hairColor: 0xbfa05c,
+    eyeColor: 0x2c5e84,
+    browColor: 0x6e562c,
+    pointedEars: true,
+    hairStyle: 'link',
+    faceDir: -1,
+    scale: 1.02,
+  });
+  faceGrp.position.set(0, 1.84, -0.02);
 
-  const faceGrp = new THREE.Group();
-  faceGrp.position.set(0, 1.83, -0.02);
-  const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), skinMat);
-  headSphere.scale.set(0.88, 1.08, 0.94);
-  const hairCrown = new THREE.Mesh(new THREE.SphereGeometry(0.174, 16, 14), hairGoldMat);
-  hairCrown.position.set(0, 0.04, 0.02);
-  hairCrown.scale.set(0.95, 1.02, 1.02);
-  // Swept golden bangs & Hylian pointed ears framing the face (-Z faces the dawn valley!)
-  for (const s of [-1, 1]) {
-    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.18, 8), hairGoldMat);
-    bang.position.set(s * 0.068, 0.06, -0.14);
-    bang.rotation.set(0.32, 0, s * 0.38);
-    const sideLock = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.22, 8), hairGoldMat);
-    sideLock.position.set(s * 0.135, -0.03, -0.08);
-    sideLock.rotation.z = s * 0.16;
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.13, 6), skinMat);
-    ear.position.set(s * 0.165, 0.00, 0.00);
-    ear.rotation.z = -s * 1.18;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.023, 10, 10), eyeBlueMat);
-    eye.position.set(s * 0.052, 0.015, -0.145);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.016), browMat);
-    brow.position.set(s * 0.052, 0.052, -0.150);
-    brow.rotation.z = -s * 0.12;
-    faceGrp.add(bang, sideLock, ear, eye, brow);
-  }
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.052, 6), skinMat);
-  nose.position.set(0, -0.015, -0.158);
-  nose.rotation.x = -Math.PI * 0.45;
-  faceGrp.add(headSphere, hairCrown, nose);
-
+  // Heavy woven hood cowl with folded rim, dark inner shadow lining & draped tail
   const hoodLiftPivot = new THREE.Group();
   hoodLiftPivot.position.set(0, 1.72, 0.12);
-  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 14), cloakGreenMat);
-  hoodBack.scale.set(0.96, 1.15, 1.18);
-  hoodBack.position.set(0, 0.12, -0.10);
-  hoodBack.castShadow = true;
-  const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 14), cloakGreenMat);
-  hoodTip.position.set(0, 0.16, 0.06);
-  hoodTip.rotation.x = 1.05;
-  hoodLiftPivot.add(hoodBack, hoodTip);
+  const hoodInnerMat = new THREE.MeshStandardMaterial({ color: 0x09130c, roughness: 0.96, side: THREE.BackSide });
+  const hoodShell = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.72), cloakGreenMat);
+  hoodShell.scale.set(1.02, 1.18, 1.24);
+  hoodShell.position.set(0, 0.14, -0.10);
+  hoodShell.rotation.x = 0.24;
+  hoodShell.castShadow = true;
+  const hoodInner = new THREE.Mesh(new THREE.SphereGeometry(0.224, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.72), hoodInnerMat);
+  hoodInner.scale.copy(hoodShell.scale);
+  hoodInner.position.copy(hoodShell.position);
+  hoodInner.rotation.copy(hoodShell.rotation);
+  const hoodBrim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.042, 10, 22, Math.PI * 1.28), cloakGreenMat);
+  hoodBrim.position.set(0, 0.13, -0.24);
+  hoodBrim.rotation.set(0.22, 0, -Math.PI * 0.14);
+  const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.42, 14), cloakGreenMat);
+  hoodTip.scale.set(0.95, 1.0, 0.72);
+  hoodTip.position.set(0, 0.15, 0.08);
+  hoodTip.rotation.x = 1.12;
+  hoodLiftPivot.add(hoodShell, hoodInner, hoodBrim, hoodTip);
 
-  const faceKeyLight = new THREE.PointLight(0xffe2a8, 0.0, 6.0, 1.4);
-  faceKeyLight.position.set(-0.35, 2.02, -0.95);
-  heroGrp.add(torso, belt, mantle, faceGrp, hoodLiftPivot, faceKeyLight);
+  const faceKeyLight = new THREE.PointLight(0xffe0a6, 0.0, 5.5, 1.6);
+  faceKeyLight.position.set(-0.42, 2.00, -0.95);
+  heroGrp.add(torsoGrp, faceGrp, hoodLiftPivot, faceKeyLight);
 
   // Arms resting purposefully at sides (right arm raises gently during hood-lift reveal)
   const heroArms = [];
@@ -418,9 +409,10 @@ export function buildCutHoodedHero(renderer) {
     subtitle: '暁光差す断崖に立つ緑衣の旅人・風に靡くマントと背のハイリアの盾',
     scene,
     fov: 38,
-    bloomStrength: 0.36,
-    gradeTint: new THREE.Vector3(1.04, 1.01, 0.95),
-    vignette: 0.34,
+    bloomStrength: 0.16,
+    exposure: 0.82,
+    gradeTint: new THREE.Vector3(0.96, 0.99, 0.96),
+    vignette: 0.46,
     update(t, p, camera, shotMode = 'precipice') {
       sky.material.uniforms.uTime.value = t;
       cloakShaderMat.uniforms.uTime.value = t;
@@ -610,10 +602,10 @@ export function buildCutBadlandsMushroom(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.72;
 
-  const hemi = new THREE.HemisphereLight(0xb8d4ea, 0x3b2618, 0.55);
+  const hemi = new THREE.HemisphereLight(0x88a2b8, 0x22160e, 0.26);
   scene.add(hemi);
 
-  const desertSun = new THREE.DirectionalLight(0xffd690, 3.6);
+  const desertSun = new THREE.DirectionalLight(0xf2c884, 2.15);
   desertSun.position.copy(sunDir).multiplyScalar(200);
   desertSun.castShadow = true;
   desertSun.shadow.mapSize.set(2048, 2048);
@@ -627,11 +619,11 @@ export function buildCutBadlandsMushroom(renderer) {
   scene.add(desertSun);
 
   // Vivid Cool Bioluminescent Lights Inside the Foreground Cavern (Cyan/Blue vs Golden Desert Contrast!)
-  const bioL1 = new THREE.PointLight(0x38f8e0, 18.0, 18, 1.35);
+  const bioL1 = new THREE.PointLight(0x28c8b8, 6.2, 15, 1.5);
   bioL1.position.set(-3.8, 2.2, 2.2);
-  const bioL2 = new THREE.PointLight(0x5ea6ff, 16.0, 18, 1.35);
+  const bioL2 = new THREE.PointLight(0x4a86d8, 5.4, 15, 1.5);
   bioL2.position.set(4.0, 2.4, 1.4);
-  const bioL3 = new THREE.PointLight(0x6effc8, 12.0, 16, 1.4);
+  const bioL3 = new THREE.PointLight(0x4ed4a6, 4.2, 14, 1.55);
   bioL3.position.set(-2.5, 1.8, -3.5);
   scene.add(bioL1, bioL2, bioL3);
 
@@ -793,9 +785,10 @@ export function buildCutBadlandsMushroom(renderer) {
     subtitle: '蒼く脈打つ発光茸の岩窟から望む・黄金の荒野と赤褐色の大石橋',
     scene,
     fov: 40,
-    bloomStrength: 0.52,
-    gradeTint: new THREE.Vector3(1.02, 1.01, 0.98),
-    vignette: 0.38,
+    bloomStrength: 0.22,
+    exposure: 0.85,
+    gradeTint: new THREE.Vector3(0.99, 0.99, 0.97),
+    vignette: 0.44,
     update(t, p, camera) {
       sky.material.uniforms.uTime.value = t;
       bioSpores.material.uniforms.uTime.value = t;
@@ -844,19 +837,19 @@ export function buildCutLavaThrone(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.44;
 
-  const hemi = new THREE.HemisphereLight(0x641e16, 0xff440a, 0.68);
+  const hemi = new THREE.HemisphereLight(0x38100c, 0x9c2806, 0.20);
   scene.add(hemi);
 
   // Fiery magma upward bounce & dramatic scarlet backlight behind the Demon King throne
-  const throneBackLight = new THREE.PointLight(0xff3014, 42.0, 38, 1.25);
+  const throneBackLight = new THREE.PointLight(0xe82a10, 15.5, 32, 1.4);
   throneBackLight.position.set(0, 7.5, -24.5);
   scene.add(throneBackLight);
 
-  const magmaLightL = new THREE.PointLight(0xff5210, 28.0, 32, 1.3);
+  const magmaLightL = new THREE.PointLight(0xe0480c, 9.5, 26, 1.45);
   magmaLightL.position.set(-8.5, 2.2, -5.0);
-  const magmaLightR = new THREE.PointLight(0xff480c, 28.0, 32, 1.3);
+  const magmaLightR = new THREE.PointLight(0xd83e0a, 9.5, 26, 1.45);
   magmaLightR.position.set(8.5, 2.2, -7.0);
-  const throneKey = new THREE.PointLight(0xff8432, 24.0, 24, 1.25);
+  const throneKey = new THREE.PointLight(0xe67228, 7.8, 20, 1.45);
   throneKey.position.set(2.4, 6.2, -12.5);
   scene.add(magmaLightL, magmaLightR, throneKey);
 
@@ -957,7 +950,7 @@ export function buildCutLavaThrone(renderer) {
   const maliceGlowMat = new THREE.MeshStandardMaterial({
     color: 0xff5a28,
     emissive: 0xff2208,
-    emissiveIntensity: 3.4,
+    emissiveIntensity: 1.85,
     roughness: 0.2,
   });
   const capeCrimsonMat = new THREE.MeshStandardMaterial({
@@ -1140,9 +1133,10 @@ export function buildCutLavaThrone(renderer) {
     subtitle: '煮えたぎる溶岩の裂け目と黒曜石の玉座・闇の魔王の覚醒',
     scene,
     fov: 37,
-    bloomStrength: 0.58,
-    gradeTint: new THREE.Vector3(1.09, 0.92, 0.88),
-    vignette: 0.48,
+    bloomStrength: 0.26,
+    exposure: 0.80,
+    gradeTint: new THREE.Vector3(1.04, 0.90, 0.86),
+    vignette: 0.54,
     update(t, p, camera, shotMode = 'throne') {
       sky.material.uniforms.uTime.value = t;
       magmaMat.uniforms.uTime.value = t;
@@ -1153,7 +1147,7 @@ export function buildCutLavaThrone(renderer) {
       throneBackLight.intensity = 34.0 + Math.sin(t * 4.2) * 5.5;
       magmaLightL.intensity = 26.0 + Math.sin(t * 7.5 + 1.0) * 4.0;
       magmaLightR.intensity = 26.0 + Math.cos(t * 6.8 + 2.3) * 4.0;
-      maliceGlowMat.emissiveIntensity = 3.0 + Math.sin(t * 3.1) * 0.8;
+      maliceGlowMat.emissiveIntensity = 1.65 + Math.sin(t * 3.1) * 0.4;
 
       const ease = p * p * (3 - 2 * p);
       if (shotMode === 'power_close') {
@@ -1205,10 +1199,10 @@ export function buildCutTwilightCrag(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.52;
 
-  const hemi = new THREE.HemisphereLight(0x9a6cd0, 0x160e1c, 0.62);
+  const hemi = new THREE.HemisphereLight(0x5e4280, 0x0b0710, 0.22);
   scene.add(hemi);
 
-  const stormRimLight = new THREE.DirectionalLight(0xdca8ff, 3.2);
+  const stormRimLight = new THREE.DirectionalLight(0xb88ce0, 1.85);
   stormRimLight.position.copy(stormDir).multiplyScalar(150);
   stormRimLight.castShadow = true;
   stormRimLight.shadow.mapSize.set(2048, 2048);
@@ -1300,7 +1294,7 @@ export function buildCutTwilightCrag(renderer) {
   const beastEyeMat = new THREE.MeshStandardMaterial({
     color: 0xffd060,
     emissive: 0xff3b12,
-    emissiveIntensity: 4.5,
+    emissiveIntensity: 2.0,
   });
 
   const beastUpper = new THREE.Group();
@@ -1414,7 +1408,7 @@ export function buildCutTwilightCrag(renderer) {
   }
   beastUpper.add(headPivot);
 
-  const maliceAura = new THREE.PointLight(0xff2c42, 20.0, 22, 1.4);
+  const maliceAura = new THREE.PointLight(0xd82034, 7.2, 18, 1.55);
   maliceAura.position.set(-0.8, 3.2, 1.6);
   beastGrp.add(maliceAura);
 
@@ -1446,9 +1440,10 @@ export function buildCutTwilightCrag(renderer) {
     subtitle: '紫紺の稲妻走る黄昏の断崖・巨角の魔獣が放つ咆哮',
     scene,
     fov: 38,
-    bloomStrength: 0.54,
-    gradeTint: new THREE.Vector3(1.02, 0.92, 1.08),
-    vignette: 0.44,
+    bloomStrength: 0.24,
+    exposure: 0.80,
+    gradeTint: new THREE.Vector3(0.98, 0.91, 1.04),
+    vignette: 0.52,
     update(t, p, camera, shotMode = 'beast') {
       sky.material.uniforms.uTime.value = t;
       stormEmbers.material.uniforms.uTime.value = t;
@@ -1530,18 +1525,18 @@ export function buildCutTitleFinale(renderer) {
   scene.environmentIntensity = 1.15;
 
   // Theatrical Studio Metallic Lighting: Sweeping Gold Key + Cool Emerald-Teal Back Rim
-  const hemi = new THREE.HemisphereLight(0xffe8a8, 0x0b1c22, 0.55);
+  const hemi = new THREE.HemisphereLight(0x9ca89e, 0x051014, 0.14);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff0c2, 2.8);
+  const keyLight = new THREE.DirectionalLight(0xe4dec8, 1.25);
   keyLight.position.copy(keyDir).multiplyScalar(30);
   scene.add(keyLight);
 
-  const sweepLight = new THREE.PointLight(0xffeeb4, 15.5, 24, 1.3);
+  const sweepLight = new THREE.PointLight(0xe8dfc0, 5.2, 20, 1.5);
   sweepLight.position.set(-5.0, 2.4, 6.0);
   scene.add(sweepLight);
 
-  const rimTeal = new THREE.PointLight(0x2ee8c8, 22.0, 28, 1.25);
+  const rimTeal = new THREE.PointLight(0x1ebaa0, 7.5, 24, 1.45);
   rimTeal.position.set(0, -2.6, -4.6);
   scene.add(rimTeal);
 
@@ -1550,7 +1545,7 @@ export function buildCutTitleFinale(renderer) {
   bottomSpot.position.set(0, -4.2, 2.2);
   scene.add(bottomSpot);
 
-  const coreGoldGlow = new THREE.PointLight(0xffd464, 14.0, 20, 1.4);
+  const coreGoldGlow = new THREE.PointLight(0xc9b068, 3.8, 16, 1.55);
   coreGoldGlow.position.set(0, 1.2, -2.5);
   scene.add(coreGoldGlow);
 
@@ -1562,14 +1557,14 @@ export function buildCutTitleFinale(renderer) {
     roughness: 0.24,
     normalScale: new THREE.Vector2(0.18, 0.18),
     emissive: new THREE.Color(0x4a3006),
-    emissiveIntensity: 0.36,
+    emissiveIntensity: 0.10,
   });
   const radiantTriforceMat = new THREE.MeshStandardMaterial({
     color: 0xffe688,
     metalness: 0.95,
     roughness: 0.16,
     emissive: 0xc88e1e,
-    emissiveIntensity: 0.72,
+    emissiveIntensity: 0.22,
   });
 
   const emblemGrp = new THREE.Group();
@@ -1743,9 +1738,10 @@ export function buildCutTitleFinale(renderer) {
     subtitle: '鍛造された黄金の3Dロゴ・退魔の剣と聖三角のフィナーレ',
     scene,
     fov: 35,
-    bloomStrength: 0.40,
-    gradeTint: new THREE.Vector3(1.04, 1.01, 0.94),
-    vignette: 0.42,
+    bloomStrength: 0.20,
+    exposure: 0.78,
+    gradeTint: new THREE.Vector3(0.95, 0.99, 0.97),
+    vignette: 0.56,
     update(t, p, camera) {
       sky.material.uniforms.uTime.value = t;
       goldEmbers.material.uniforms.uTime.value = t;
@@ -1755,13 +1751,13 @@ export function buildCutTitleFinale(renderer) {
       // Theatrical emergence from darkness (2:06 -> 2:09) with emerald-teal bottom spotlight
       const emerge = Math.min(1, p / 0.24);
       const emergeEase = emerge * emerge * (3 - 2 * emerge);
-      keyLight.intensity = THREE.MathUtils.lerp(0.15, 2.9, emergeEase);
-      sweepLight.intensity = THREE.MathUtils.lerp(1.2, 16.5, emergeEase);
-      bottomSpot.intensity = THREE.MathUtils.lerp(2.0, 20.0, emergeEase) + Math.sin(t * 1.8) * 2.2;
-      rimTeal.intensity = THREE.MathUtils.lerp(6.0, 24.0, emergeEase);
+      keyLight.intensity = THREE.MathUtils.lerp(0.08, 1.28, emergeEase);
+      sweepLight.intensity = THREE.MathUtils.lerp(0.5, 5.4, emergeEase);
+      bottomSpot.intensity = THREE.MathUtils.lerp(1.2, 8.8, emergeEase) + Math.sin(t * 1.8) * 1.0;
+      rimTeal.intensity = THREE.MathUtils.lerp(2.2, 8.2, emergeEase);
       titleMat.opacity = Math.min(1, Math.max(0, (p - 0.06) / 0.22));
       sweepLight.position.set(THREE.MathUtils.lerp(-7.0, 7.0, ease), 2.4 + Math.sin(t * 0.9) * 0.5, 6.2);
-      coreGoldGlow.intensity = THREE.MathUtils.lerp(1.5, 14.0, emergeEase) + Math.sin(t * 2.4) * 3.0;
+      coreGoldGlow.intensity = THREE.MathUtils.lerp(0.5, 3.8, emergeEase) + Math.sin(t * 2.4) * 0.8;
 
       crestGrp.position.y = 0.62 + Math.sin(t * 1.5) * 0.08;
       emblemGrp.rotation.y = THREE.MathUtils.lerp(-0.18, 0.0, ease);

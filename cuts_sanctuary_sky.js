@@ -18,8 +18,8 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=5.0';
-import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=7.0';
+} from './materials_vfx.js?v=11.0';
+import { createMasterSwordMesh, createDisplacedBoulder } from './cuts_overworld.js?v=11.0';
 
 // --- Helper: Translucent Scrolling GLSL Waterfall Curtain ---
 export function createWaterfallCurtain(width, height, color = new THREE.Color(0x7ee8ff), opacity = 0.55) {
@@ -145,10 +145,10 @@ export function buildCutWaterShrine(renderer) {
   const pbr = getSharedPBR();
 
   // Subterranean Lighting
-  const hemi = new THREE.HemisphereLight(0x4ad4ff, 0x02070c, 0.48);
+  const hemi = new THREE.HemisphereLight(0x2e8da8, 0x02060a, 0.22);
   scene.add(hemi);
 
-  const moonKey = new THREE.DirectionalLight(0x9beeff, 2.2);
+  const moonKey = new THREE.DirectionalLight(0x7acde0, 1.45);
   moonKey.position.set(0, 38, -28);
   moonKey.castShadow = true;
   moonKey.shadow.mapSize.set(2048, 2048);
@@ -190,7 +190,7 @@ export function buildCutWaterShrine(renderer) {
   const cyanRuneMat = new THREE.MeshStandardMaterial({
     color: 0x8ef8ff,
     emissive: 0x22d8ff,
-    emissiveIntensity: 3.2,
+    emissiveIntensity: 1.55,
     roughness: 0.15,
   });
   const goldRelicMat = new THREE.MeshStandardMaterial({
@@ -298,7 +298,7 @@ export function buildCutWaterShrine(renderer) {
 
   // Point lights down the colonnade to cast real cyan speculars across the water & pillars
   for (const lz of [10, -6, -24]) {
-    const pl = new THREE.PointLight(0x2ce2ff, 8.5, 26, 1.6);
+    const pl = new THREE.PointLight(0x24b4cc, 4.0, 22, 1.65);
     pl.position.set(0, 4.5, lz);
     scene.add(pl);
   }
@@ -370,7 +370,7 @@ export function buildCutWaterShrine(renderer) {
     makeTriPrism(-rUnit * 0.88, -rUnit * 0.76),
     makeTriPrism(rUnit * 0.88, -rUnit * 0.76)
   );
-  const relicLight = new THREE.PointLight(0xffdf7a, 12.0, 22, 1.6);
+  const relicLight = new THREE.PointLight(0xe6c868, 4.8, 18, 1.65);
   triforceGrp.add(relicLight);
   sanctumGrp.add(triforceGrp);
 
@@ -489,9 +489,10 @@ export function buildCutWaterShrine(renderer) {
     subtitle: '鏡面の水床に映る黒曜石の列柱・ゾーラ族と浮遊する聖三角',
     scene,
     fov: 35,
-    bloomStrength: 0.62,
-    gradeTint: new THREE.Vector3(0.92, 1.02, 1.08),
-    vignette: 0.44,
+    bloomStrength: 0.24,
+    exposure: 0.84,
+    gradeTint: new THREE.Vector3(0.90, 1.00, 1.04),
+    vignette: 0.48,
     update(t, p, camera, shotMode = 'triforce') {
       waterFloor.material.uniforms.time.value = t * 0.48;
       obsidianMat.userData.uTime.value = t;
@@ -506,7 +507,7 @@ export function buildCutWaterShrine(renderer) {
       }
 
       // Gentle breathing pulse on cyan runes & levitating Triforce
-      cyanRuneMat.emissiveIntensity = 2.6 + Math.sin(t * 2.6) * 0.75;
+      cyanRuneMat.emissiveIntensity = 1.35 + Math.sin(t * 2.6) * 0.35;
       triforceGrp.position.y = 4.35 + Math.sin(t * 1.8) * 0.22;
       triforceGrp.rotation.y = Math.sin(t * 0.55) * 0.28;
 
@@ -620,10 +621,10 @@ export function buildCutSkyIslands(renderer) {
   const pbr = getSharedPBR();
 
   // High-altitude Golden-Hour Lighting
-  const hemi = new THREE.HemisphereLight(0xc8e2ff, 0x7c6444, 0.68);
+  const hemi = new THREE.HemisphereLight(0xa4c0de, 0x52422d, 0.36);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffe2a6, 3.6);
+  const sun = new THREE.DirectionalLight(0xf6d89c, 2.10);
   sun.position.copy(sunDir).multiplyScalar(180);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -675,7 +676,7 @@ export function buildCutSkyIslands(renderer) {
   const jadeRuneMat = new THREE.MeshStandardMaterial({
     color: 0x7cf8d4,
     emissive: 0x28d8a8,
-    emissiveIntensity: 2.2,
+    emissiveIntensity: 1.25,
     roughness: 0.2,
   });
 
@@ -926,9 +927,10 @@ export function buildCutSkyIslands(renderer) {
     subtitle: '黄金の雲海を見下ろす古代の円環遺跡・風に靡く空島の祭壇',
     scene,
     fov: 40,
-    bloomStrength: 0.30,
-    gradeTint: new THREE.Vector3(1.05, 1.00, 0.94),
-    vignette: 0.36,
+    bloomStrength: 0.16,
+    exposure: 0.88,
+    gradeTint: new THREE.Vector3(1.01, 0.99, 0.95),
+    vignette: 0.40,
     update(t, p, camera, shotMode = 'islands') {
       sky.material.uniforms.uTime.value = t;
       cloudSea.material.uniforms.uTime.value = t;

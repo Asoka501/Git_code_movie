@@ -32,3 +32,9 @@
 - `audio.js` / `audio_bgm.js` / `audio_ambience.js` / `audio_sfx.js` / `audio_dialogue.js` — 4ステム独立コード生成サウンドエンジン（8タップ初期反射＋4.2秒大聖堂残響）
 - `materials_vfx.js` / `cuts_overworld.js` / `cuts_drama_batch2.js` / `cuts_sanctuary_sky.js` / `cuts_finale_batch3.js` / `cuts_montage_batch4.js` — 全17の3Dワールド＆PBR/GLSLシェーダー群
 - `vendor/three/` — ローカル同梱 `three@0.170.0` モジュール一式
+
+### V11 アップデート（Issue #5 解消 — シネマティック暗部設計・過剰発光抑制・キャラ造形＆シーン密度刷新）
+- **フィルム・トーンスケール＆カット別露出制御**: `index.html` の `toneMappingExposure` を `1.06 → 0.86`（カット別 `0.78–0.88`）へ、`UnrealBloomPass` 閾値を `0.88 → 0.94`・各カットの `bloomStrength` を `0.16–0.26` へ引き締め、`CinemaGradeShader` に暗部ブラッククラッシュ・ハイライトロールオフ・デサチュレーション・ティール/アンバーのスプリットトーンを実装。
+- **全17ワールドのキアロスクーロ再ライティング**: デクの樹の森・ブラッドムーン・古書と扉・フードのリンク・ゼルダの炎・オカリナ・ゾーラの里・剣戟バトル・タイトルフィナーレの過剰な `HemisphereLight`/`PointLight`/`emissiveIntensity` を本家フレーム基準で抑制。
+- **高精度キャラ造形＆シーン密度の刷新**: `materials_vfx.js` に `createSculptedHead`（顎ライン・鼻筋・彫りの深い眼窩・非発光の自然な瞳・尖った耳・多層ヘアロック）、`createArticulatedHand`（親指＋2関節4本指の立体5指）、`createDrapedTorso`（胸郭・ウエスト・ベルト・肩マント/装甲）を実装。フードのリンク、扉の縁の革手袋と覗く男、漆黒空間で炎に照らされるゼルダ＆侍女、暗い針葉樹林のオカリナリンク、装甲ダークナイト＆砂塵の廃墟剣戟を全面改修。
+

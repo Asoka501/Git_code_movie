@@ -21,8 +21,8 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=5.0';
-import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=7.0';
+} from './materials_vfx.js?v=11.0';
+import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
 import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=7.0';
 
 function sHash(n) {
@@ -447,10 +447,10 @@ export function buildCutAlpineCloudSea(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.80;
 
-  const hemi = new THREE.HemisphereLight(0x98c2f4, 0x22334d, 0.62);
+  const hemi = new THREE.HemisphereLight(0x88b0dc, 0x1a283d, 0.38);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffdfb0, 3.7);
+  const sun = new THREE.DirectionalLight(0xffdfb0, 2.20);
   sun.position.copy(sunDir).multiplyScalar(280);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -620,9 +620,10 @@ export function buildCutAlpineCloudSea(renderer) {
     subtitle: '暁の雲海を貫く雪嶺アルプス・神話の幕開けを告げる大滑空',
     scene,
     fov: 40,
-    bloomStrength: 0.34,
-    gradeTint: new THREE.Vector3(1.03, 1.00, 0.97),
-    vignette: 0.32,
+    bloomStrength: 0.16,
+    exposure: 0.88,
+    gradeTint: new THREE.Vector3(0.98, 1.00, 1.01),
+    vignette: 0.38,
     update(t, p, camera, shotMode = 'glide') {
       sky.material.uniforms.uTime.value = t;
       cloudSea.material.uniforms.uTime.value = t;
@@ -695,10 +696,10 @@ export function buildCutForestWaterfall(renderer) {
 
   const pbr = getSharedPBR();
 
-  const hemi = new THREE.HemisphereLight(0x9ce0cc, 0x0e1e16, 0.70);
+  const hemi = new THREE.HemisphereLight(0x6da69a, 0x08120d, 0.28);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xf2ffd8, 3.2);
+  const sun = new THREE.DirectionalLight(0xdcead4, 1.85);
   sun.position.copy(sunDir).multiplyScalar(110);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -711,11 +712,11 @@ export function buildCutForestWaterfall(renderer) {
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
-  const plungeGlow = new THREE.PointLight(0x64f0e4, 16.0, 34, 1.3);
+  const plungeGlow = new THREE.PointLight(0x4eb8b4, 4.5, 26, 1.45);
   plungeGlow.position.set(1.5, 4.2, -16.5);
   scene.add(plungeGlow);
 
-  const riderRimLight = new THREE.PointLight(0xeef8c8, 13.0, 26, 1.3);
+  const riderRimLight = new THREE.PointLight(0xdce8c8, 4.8, 22, 1.45);
   riderRimLight.position.set(4.5, 5.2, -5.5);
   scene.add(riderRimLight);
 
@@ -980,9 +981,10 @@ export function buildCutForestWaterfall(renderer) {
     subtitle: '緑深き渓谷の多段瀑布・水鏡の浅瀬を駆ける三騎のシルエット',
     scene,
     fov: 38,
-    bloomStrength: 0.40,
-    gradeTint: new THREE.Vector3(0.95, 1.04, 1.01),
-    vignette: 0.36,
+    bloomStrength: 0.18,
+    exposure: 0.82,
+    gradeTint: new THREE.Vector3(0.93, 1.01, 1.01),
+    vignette: 0.44,
     update(t, p, camera, shotMode = 'wide') {
       sky.material.uniforms.uTime.value = t;
       river.material.uniforms.time.value = t * 0.62;
@@ -1072,10 +1074,10 @@ export function buildCutBloodMoon(renderer) {
 
   const pbr = getSharedPBR();
 
-  const hemi = new THREE.HemisphereLight(0x8c2026, 0x0b050a, 0.56);
+  const hemi = new THREE.HemisphereLight(0x4a1016, 0x040205, 0.14);
   scene.add(hemi);
 
-  const moonLight = new THREE.DirectionalLight(0xff3826, 3.4);
+  const moonLight = new THREE.DirectionalLight(0xd8281c, 1.65);
   moonLight.position.copy(moonDir).multiplyScalar(180);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
@@ -1251,7 +1253,7 @@ export function buildCutBloodMoon(renderer) {
     scene.add(flame);
     torchFlames.push(flame);
 
-    const tl = new THREE.PointLight(0xff7824, 15.0, 22, 1.4);
+    const tl = new THREE.PointLight(0xe0601c, 4.8, 16, 1.55);
     tl.position.set(side, 3.6, 3.3);
     scene.add(tl);
     torchLights.push({ light: tl, seed: side });
@@ -1376,9 +1378,10 @@ export function buildCutBloodMoon(renderer) {
     subtitle: '紅き凶月を仰ぐ王城の尖塔群・バルコニーに佇む二人の影と厄災の火の粉',
     scene,
     fov: 40,
-    bloomStrength: 0.54,
-    gradeTint: new THREE.Vector3(1.07, 0.90, 0.90),
-    vignette: 0.44,
+    bloomStrength: 0.26,
+    exposure: 0.78,
+    gradeTint: new THREE.Vector3(1.03, 0.88, 0.88),
+    vignette: 0.54,
     update(t, p, camera, shotMode = 'balcony') {
       sky.material.uniforms.uTime.value = t;
       bloodMoonMat.uniforms.uTime.value = t;
@@ -1446,10 +1449,10 @@ export function buildCutRuinedCastle(renderer) {
   const pbr = getSharedPBR();
 
   // Strong cool moonlight ambient + directional key for authentic blue-vs-orange cinema split
-  const hemi = new THREE.HemisphereLight(0x6488c4, 0x1a0e0a, 0.56);
+  const hemi = new THREE.HemisphereLight(0x425b86, 0x0d0705, 0.20);
   scene.add(hemi);
 
-  const twilightKey = new THREE.DirectionalLight(0x8eb4f0, 2.15);
+  const twilightKey = new THREE.DirectionalLight(0x7a9cd2, 1.35);
   twilightKey.position.copy(moonDir).multiplyScalar(110);
   twilightKey.castShadow = true;
   twilightKey.shadow.mapSize.set(2048, 2048);
@@ -1738,7 +1741,7 @@ export function buildCutRuinedCastle(renderer) {
   }
 
   // Cool moonlight rim accent illuminating upper Goddess Statue head & feathered wings
-  const statueMoonRim = new THREE.PointLight(0x88b4ff, 14.0, 20, 1.3);
+  const statueMoonRim = new THREE.PointLight(0x7098dc, 5.2, 18, 1.45);
   statueMoonRim.position.set(-2.6, 7.8, -8.2);
   scene.add(statueMoonRim);
 
@@ -1774,9 +1777,10 @@ export function buildCutRuinedCastle(renderer) {
     subtitle: '崩落したゴシックの石柱と女神像・夜空へ立ち昇る厄災の炎と黒煙',
     scene,
     fov: 38,
-    bloomStrength: 0.50,
-    gradeTint: new THREE.Vector3(1.03, 0.97, 0.96),
-    vignette: 0.42,
+    bloomStrength: 0.22,
+    exposure: 0.80,
+    gradeTint: new THREE.Vector3(0.99, 0.96, 0.96),
+    vignette: 0.50,
     update(t, p, camera, shotMode = 'statue') {
       sky.material.uniforms.uTime.value = t;
       embers.material.uniforms.uTime.value = t;

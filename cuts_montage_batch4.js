@@ -15,13 +15,16 @@ import {
   bakeSkyEnvironment,
   createVolumetricGodRay,
   createBokehParticles,
-} from './materials_vfx.js?v=5.0';
-import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=7.0';
+  createSculptedHead,
+  createArticulatedHand,
+  createDrapedTorso,
+} from './materials_vfx.js?v=11.0';
+import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
 import {
   createNaturalCarvedRockMaterial,
   createFireFlames,
   createSmokePlume,
-} from './cuts_drama_batch2.js?v=7.0';
+} from './cuts_drama_batch2.js?v=11.0';
 
 function makeCanvasTexture(w, h, drawFn) {
   const c = document.createElement('canvas');
@@ -76,7 +79,7 @@ export function buildCutAncientTomeChamber(renderer) {
   const waxMat = new THREE.MeshStandardMaterial({ color: 0xe8d7b2, roughness: 0.62 });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x202228, roughness: 0.42, metalness: 0.82 });
 
-  scene.add(new THREE.HemisphereLight(0x4e3022, 0x0a0709, 0.45));
+  scene.add(new THREE.HemisphereLight(0x2e1b12, 0x040304, 0.10));
 
   // Vaulted stone chamber floor & back wall
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), stoneMat);
@@ -185,9 +188,9 @@ export function buildCutAncientTomeChamber(renderer) {
     candleFlames.push(fl);
   });
 
-  const candleLight1 = new THREE.PointLight(0xff9a38, 9.5, 14, 1.6);
+  const candleLight1 = new THREE.PointLight(0xff9030, 4.2, 11, 1.75);
   candleLight1.position.set(-0.9, 2.55, -0.35);
-  const candleLight2 = new THREE.PointLight(0xff8428, 9.0, 14, 1.6);
+  const candleLight2 = new THREE.PointLight(0xff7c24, 3.8, 11, 1.75);
   candleLight2.position.set(0.9, 2.45, -0.25);
   scene.add(candleLight1, candleLight2);
 
@@ -206,38 +209,42 @@ export function buildCutAncientTomeChamber(renderer) {
   ironBand.rotation.y = -0.18;
   doorZone.add(doorFrameL, doorLeaf, ironBand);
 
-  // Watcher's weathered face peering through the sliver of light
+  // V11 Watcher's sculpted weathered face + dark leather gloved hand gripping door edge (ref 07_048)
   const manGrp = new THREE.Group();
   manGrp.position.set(-0.08, 2.18, -0.58);
-  const manSkin = new THREE.MeshStandardMaterial({ color: 0xc99c7a, roughness: 0.72 });
-  const manCloak = new THREE.MeshStandardMaterial({ color: 0x1a1514, roughness: 0.90 });
-  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.25 });
-  const irisMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.15 });
-
-  const mHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), manSkin);
-  mHead.scale.set(0.86, 1.12, 0.95);
-  const mHood = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 14), manCloak);
-  mHood.position.set(0, 0.04, -0.07);
-  const mEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), scleraMat);
-  mEyeL.position.set(-0.075, 0.03, 0.205);
-  const mIrisL = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 10), irisMat);
-  mIrisL.position.set(-0.072, 0.03, 0.236);
-  const mEyeR = mEyeL.clone();
-  mEyeR.position.x = 0.075;
-  const mIrisR = mIrisL.clone();
-  mIrisR.position.x = 0.078;
-  const mBrow = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.020, 0.03), manCloak);
-  mBrow.position.set(-0.075, 0.085, 0.215);
-  mBrow.rotation.z = -0.12;
-  const mBrowR = mBrow.clone();
-  mBrowR.position.x = 0.075;
-  mBrowR.rotation.z = 0.12;
-  manGrp.add(mHead, mHood, mEyeL, mIrisL, mEyeR, mIrisR, mBrow, mBrowR);
+  const manCloak = new THREE.MeshStandardMaterial({ color: 0x120f0e, roughness: 0.92 });
+  const mHead = createSculptedHead({
+    skinColor: 0xb88b6a,
+    hairColor: 0x261d17,
+    eyeColor: 0x2c1e14,
+    browColor: 0x1c1410,
+    pointedEars: false,
+    hairStyle: 'weathered',
+    faceDir: 1,
+    scale: 1.48,
+  });
+  const mHood = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.72), manCloak);
+  mHood.scale.set(1.02, 1.15, 1.15);
+  mHood.position.set(0, 0.06, -0.08);
+  manGrp.add(mHead, mHood);
   doorZone.add(manGrp);
 
-  const crackKeyLight = new THREE.PointLight(0xffb868, 7.5, 6.5, 1.4);
+  // Articulated dark leather gloved hand resting tensely against the wooden door edge
+  const doorGlove = createArticulatedHand({
+    color: 0x1c1410,
+    roughness: 0.52,
+    metalness: 0.12,
+    side: 1,
+    curl: 0.36,
+    scale: 2.35,
+  });
+  doorGlove.position.set(-0.22, 1.88, 0.28);
+  doorGlove.rotation.set(0.24, -0.42, 1.28);
+  doorZone.add(doorGlove);
+
+  const crackKeyLight = new THREE.PointLight(0xffaa58, 3.6, 5.5, 1.6);
   crackKeyLight.position.set(-0.22, 2.25, 0.72);
-  const rimBlue = new THREE.PointLight(0x4668a8, 4.2, 6.5, 1.5);
+  const rimBlue = new THREE.PointLight(0x3a568a, 1.6, 5.5, 1.65);
   rimBlue.position.set(0.65, 2.55, -1.15);
   doorZone.add(crackKeyLight, rimBlue);
 
@@ -259,9 +266,10 @@ export function buildCutAncientTomeChamber(renderer) {
     subtitle: '揺らめくロウソクの灯りに浮かぶ厄災の古書・扉の隙間から覗く瞳',
     scene,
     fov: 36,
-    bloomStrength: 0.48,
-    gradeTint: new THREE.Vector3(1.06, 0.94, 0.88),
-    vignette: 0.50,
+    bloomStrength: 0.22,
+    exposure: 0.78,
+    gradeTint: new THREE.Vector3(1.02, 0.92, 0.86),
+    vignette: 0.58,
     update(t, p, camera, shotMode = 'calamity_tome') {
       sky.material.uniforms.uTime.value = t;
       dustMotes.material.uniforms.uTime.value = t;
@@ -335,8 +343,8 @@ export function buildCutRoyalSanctum(renderer) {
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0cba8, roughness: 0.56 });
   const hairGoldMat = new THREE.MeshStandardMaterial({ color: 0xf0cc6a, roughness: 0.48 });
 
-  scene.add(new THREE.HemisphereLight(0xffe8b8, 0x221a16, 0.72));
-  const hallSun = new THREE.DirectionalLight(0xffe4a0, 3.0);
+  scene.add(new THREE.HemisphereLight(0xc8b48e, 0x100c0a, 0.24));
+  const hallSun = new THREE.DirectionalLight(0xf0d696, 1.75);
   hallSun.position.set(0, 18, -26);
   scene.add(hallSun);
 
@@ -517,39 +525,87 @@ export function buildCutRoyalSanctum(renderer) {
     tMesh.position.set(tx, ty, 0);
     bookTri.add(tMesh);
   }
-  const bookLight = new THREE.PointLight(0xffdd78, 12.0, 9.0, 1.4);
+  const bookLight = new THREE.PointLight(0xf0ca68, 4.8, 7.5, 1.55);
   bookLight.position.set(0.2, 2.0, 0.4);
   bookStand.add(standBase, holyBook, bookTri, bookLight);
   scene.add(bookStand);
 
-  // --- Zone C (Center-Right, x = 4.5, z = 5.0): Zelda's Outstretched Palm Holding Sacred Golden Flame (1:14) ---
+  // --- Zone C (Center-Right, x = 4.5, z = 5.0): V11 Chiaroscuro Zelda & Attendant Lit by Sacred Flame (ref 09_077) ---
   const palmZone = new THREE.Group();
   palmZone.position.set(4.5, 1.45, 5.0);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.65, 12), royalBlueMat);
-  sleeve.rotation.z = Math.PI * 0.45;
-  sleeve.position.set(-0.42, -0.05, 0);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 8, 16), goldMat);
+
+  // Jet-black theatrical backdrop enclosing the intimate flame close-up (matches ref 09_077 void)
+  const darkVoidMat = new THREE.MeshBasicMaterial({ color: 0x030304, side: THREE.DoubleSide });
+  const darkVoid = new THREE.Mesh(new THREE.SphereGeometry(3.2, 18, 14), darkVoidMat);
+  darkVoid.position.set(-0.2, 0.3, -0.6);
+  palmZone.add(darkVoid);
+
+  // Sculpted Zelda (left) & Royal Attendant (right-behind) gazing down at the sacred flame
+  const zFlameHead = createSculptedHead({
+    skinColor: 0xe2bc9a,
+    hairColor: 0x6e4326,
+    eyeColor: 0x2d6858,
+    browColor: 0x4c2d18,
+    pointedEars: true,
+    hairStyle: 'zelda',
+    faceDir: 1,
+    scale: 1.55,
+  });
+  zFlameHead.position.set(-0.52, 0.56, -0.72);
+  zFlameHead.rotation.set(0.16, 0.44, -0.04);
+  const zFlameTorso = createDrapedTorso({
+    tunicColor: 0x22384e,
+    mantleColor: 0x1a2c3e,
+    leatherColor: 0x3b2a1c,
+    metalColor: 0xd4b054,
+    scale: 1.12,
+  });
+  zFlameTorso.position.set(-0.56, -0.14, -0.82);
+  zFlameTorso.rotation.y = 0.38;
+
+  const attHead = createSculptedHead({
+    skinColor: 0xc89e7c,
+    hairColor: 0x261a14,
+    eyeColor: 0x241a14,
+    browColor: 0x1e1410,
+    pointedEars: true,
+    hairStyle: 'zelda',
+    faceDir: 1,
+    scale: 1.42,
+  });
+  attHead.position.set(0.18, 0.52, -1.08);
+  attHead.rotation.set(0.14, -0.22, 0);
+  palmZone.add(zFlameHead, zFlameTorso, attHead);
+
+  // Articulated 5-finger outstretched hand cradling the blue-white & warm amber flame
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.13, 0.55, 14), royalBlueMat);
+  sleeve.rotation.z = Math.PI * 0.46;
+  sleeve.position.set(-0.38, -0.06, 0.04);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 8, 16), goldMat);
   cuff.rotation.y = Math.PI * 0.5;
-  cuff.position.set(-0.12, -0.02, 0);
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.20), skinMat);
-  palm.position.set(0.05, 0.0, 0);
-  palmZone.add(sleeve, cuff, palm);
-  for (let f = 0; f < 4; f++) {
-    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.11, 6, 8), skinMat);
-    finger.rotation.z = Math.PI * 0.42;
-    finger.position.set(0.20, 0.025, -0.065 + f * 0.044);
-    palmZone.add(finger);
-  }
-  const palmFlame = createFireFlames(0.42, 0.68, 9.3);
-  palmFlame.position.set(0.06, 0.06, 0);
+  cuff.position.set(-0.12, -0.03, 0.04);
+  const zHand = createArticulatedHand({
+    color: 0xe2bc9a,
+    roughness: 0.58,
+    side: 1,
+    curl: 0.24,
+    scale: 1.45,
+  });
+  zHand.position.set(0.02, -0.02, 0.04);
+  palmZone.add(sleeve, cuff, zHand);
+
+  const palmFlame = createFireFlames(0.34, 0.58, 9.3);
+  palmFlame.position.set(0.08, 0.06, 0.04);
   const palmCore = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 12, 12),
-    new THREE.MeshBasicMaterial({ color: 0xfff8cf })
+    new THREE.SphereGeometry(0.065, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xe6fff8 })
   );
-  palmCore.position.set(0.06, 0.20, 0);
-  const palmLight = new THREE.PointLight(0xffcb54, 15.0, 8.0, 1.4);
-  palmLight.position.set(0.06, 0.42, 0.25);
-  palmZone.add(palmFlame, palmCore, palmLight);
+  palmCore.position.set(0.08, 0.18, 0.04);
+  const palmLight = new THREE.PointLight(0xffb454, 6.8, 5.5, 1.65);
+  palmLight.position.set(0.08, 0.36, 0.18);
+  const palmCoolCore = new THREE.PointLight(0x88f4d4, 2.6, 3.2, 1.8);
+  palmCoolCore.position.set(0.08, 0.22, 0.08);
+  palmZone.add(palmFlame, palmCore, palmLight, palmCoolCore);
   scene.add(palmZone);
 
   const goldenMotes = createBokehParticles({
@@ -570,9 +626,10 @@ export function buildCutRoyalSanctum(renderer) {
     subtitle: 'ゼルダの手のひらの聖炎・光り輝くトライフォース古書・王宮玉座の間',
     scene,
     fov: 36,
-    bloomStrength: 0.52,
-    gradeTint: new THREE.Vector3(1.05, 1.00, 0.92),
-    vignette: 0.38,
+    bloomStrength: 0.24,
+    exposure: 0.82,
+    gradeTint: new THREE.Vector3(1.01, 0.98, 0.92),
+    vignette: 0.48,
     update(t, p, camera, shotMode = 'wisdom_throne') {
       sky.material.uniforms.uTime.value = t;
       windowRay.material.uniforms.uTime.value = t;
@@ -641,8 +698,8 @@ export function buildCutHyruleTribes(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.76;
 
-  scene.add(new THREE.HemisphereLight(0xcce2ff, 0x3b2618, 0.72));
-  const sun = new THREE.DirectionalLight(0xffdfb0, 3.2);
+  scene.add(new THREE.HemisphereLight(0x7c96b2, 0x18120c, 0.24));
+  const sun = new THREE.DirectionalLight(0xe8cfa4, 1.80);
   sun.position.copy(sunDir).multiplyScalar(140);
   scene.add(sun);
 
@@ -718,7 +775,7 @@ export function buildCutHyruleTribes(renderer) {
     goronZone.add(g);
     gorons.push({ grp: g, ph });
   }
-  const goronGlow = new THREE.PointLight(0xff5e18, 22.0, 24, 1.4);
+  const goronGlow = new THREE.PointLight(0xe04e14, 7.8, 20, 1.55);
   goronGlow.position.set(0, 2.5, 4.0);
   goronZone.add(goronGlow);
 
@@ -778,61 +835,83 @@ export function buildCutHyruleTribes(renderer) {
   ocaZone.position.set(28, 0, 0);
   scene.add(ocaZone);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xebc6a0, roughness: 0.58 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0xdab258, roughness: 0.50 });
-  const greenTunicMat = new THREE.MeshStandardMaterial({ color: 0x1e4c2e, roughness: 0.80 });
-  const eyeBlueMat = new THREE.MeshStandardMaterial({ color: 0x3b8ed6, emissive: 0x14406c, emissiveIntensity: 0.4 });
-  const ocarinaBlueMat = new THREE.MeshStandardMaterial({
-    color: 0x1e5cd4, emissive: 0x103a96, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.45,
+  // V11 Sculpted Ocarina Link in Dark Conifer Forest (ref 13_103: natural cool daylight, no neon!)
+  const greenTunicMat = new THREE.MeshStandardMaterial({ color: 0x223626, roughness: 0.84 });
+  const ocarinaMat = new THREE.MeshStandardMaterial({
+    color: 0x2a4a7a, roughness: 0.32, metalness: 0.28,
   });
-  const silverBandMat = new THREE.MeshStandardMaterial({ color: 0xe6edf6, metalness: 0.92, roughness: 0.18 });
+  const silverBandMat = new THREE.MeshStandardMaterial({ color: 0xc2ccd8, metalness: 0.88, roughness: 0.24 });
+
+  // Dense dark conifer trunks & canopy silhouettes behind Link (ref 13_103 forest bokeh)
+  const darkTrunkMat = new THREE.MeshStandardMaterial({ color: 0x111511, roughness: 0.96 });
+  const darkFoliageMat = new THREE.MeshStandardMaterial({ color: 0x0b170e, roughness: 0.94 });
+  for (let ti = 0; ti < 18; ti++) {
+    const tx = -7.5 + ti * 0.92 + Math.sin(ti * 2.7) * 0.45;
+    const tz = -3.2 - (ti % 4) * 1.45;
+    const tr = 0.16 + (ti % 3) * 0.08;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.72, tr, 9.5, 8), darkTrunkMat);
+    trunk.position.set(tx, 3.8, tz);
+    const bough = new THREE.Mesh(new THREE.ConeGeometry(1.1 + (ti % 3) * 0.35, 3.4, 7), darkFoliageMat);
+    bough.position.set(tx, 3.4 + (ti % 3) * 0.8, tz);
+    ocaZone.add(trunk, bough);
+  }
 
   const ocaLink = new THREE.Group();
   ocaLink.position.set(0, 0, 0);
-  const oTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.05, 16), greenTunicMat);
-  oTorso.position.y = 0.85;
-  const oCap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 12), greenTunicMat);
-  oCap.position.set(0, 1.82, -0.24);
-  oCap.rotation.x = -0.95;
-  const oHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 16), skinMat);
-  oHead.scale.set(0.88, 1.08, 0.94);
-  oHead.position.set(0, 1.72, 0);
-  const oHair = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), hairMat);
-  oHair.position.set(0, 1.76, -0.03);
+  const oTorso = createDrapedTorso({
+    tunicColor: 0x263b2a,
+    mantleColor: 0x1b2b1e,
+    leatherColor: 0x2e2116,
+    metalColor: 0xa68e54,
+    scale: 1.08,
+  });
+  oTorso.position.y = 1.15;
+
+  const oHead = createSculptedHead({
+    skinColor: 0xdcb490,
+    hairColor: 0xc4a464,
+    eyeColor: 0x305e82,
+    browColor: 0x725b32,
+    pointedEars: true,
+    hairStyle: 'link',
+    faceDir: 1,
+    scale: 1.06,
+  });
+  oHead.position.set(0, 1.72, 0.02);
+  oHead.rotation.set(0.08, -0.14, 0.03);
+
   for (const s of [-1, 1]) {
-    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 8), hairMat);
-    bang.position.set(s * 0.075, 1.79, 0.145);
-    bang.rotation.set(-0.34, 0, -s * 0.32);
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.030, 0.14, 6), skinMat);
-    ear.position.set(s * 0.175, 1.72, -0.01);
-    ear.rotation.z = -s * 1.18;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeBlueMat);
-    eye.position.set(s * 0.055, 1.735, 0.158);
-    // Arms cradling the Ocarina up to his lips
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.44, 6, 10), greenTunicMat);
-    arm.position.set(s * 0.22, 1.38, 0.20);
-    arm.rotation.set(0.88, 0, -s * 0.42);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), skinMat);
-    hand.position.set(s * 0.095, 1.56, 0.34);
-    ocaLink.add(bang, ear, eye, arm, hand);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.46, 8, 12), greenTunicMat);
+    arm.position.set(s * 0.24, 1.38, 0.18);
+    arm.rotation.set(0.92, 0, -s * 0.44);
+    const hand = createArticulatedHand({
+      color: 0xdcb490,
+      roughness: 0.62,
+      side: s,
+      curl: 0.55,
+      scale: 0.86,
+    });
+    hand.position.set(s * 0.088, 1.56, 0.31);
+    hand.rotation.set(0.25, s > 0 ? Math.PI * 0.72 : Math.PI * 0.28, -s * 0.35);
+    ocaLink.add(arm, hand);
   }
-  // Iconic Blue Ceramic Ocarina of Time with silver band & mouthpiece
-  const ocaBody = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), ocarinaBlueMat);
-  ocaBody.scale.set(1.45, 0.72, 0.85);
-  ocaBody.position.set(0.02, 1.60, 0.33);
-  const ocaMouth = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.14, 10), ocarinaBlueMat);
+  const ocaBody = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), ocarinaMat);
+  ocaBody.scale.set(1.42, 0.72, 0.82);
+  ocaBody.position.set(0.02, 1.59, 0.30);
+  const ocaMouth = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.028, 0.13, 10), ocarinaMat);
   ocaMouth.rotation.x = Math.PI * 0.48;
-  ocaMouth.position.set(0, 1.63, 0.23);
-  const ocaBand = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 18), silverBandMat);
+  ocaMouth.position.set(0, 1.62, 0.21);
+  const ocaBand = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 8, 18), silverBandMat);
   ocaBand.rotation.y = Math.PI * 0.5;
-  ocaBand.position.set(-0.02, 1.60, 0.33);
-  ocaLink.add(oTorso, oCap, oHead, oHair, ocaBody, ocaMouth, ocaBand);
+  ocaBand.position.set(-0.02, 1.59, 0.30);
+  ocaLink.add(oTorso, oHead, ocaBody, ocaMouth, ocaBand);
   ocaZone.add(ocaLink);
 
-  const ocaAuraLight = new THREE.PointLight(0x7cc8ff, 11.5, 10, 1.4);
-  ocaAuraLight.position.set(0.45, 1.75, 1.15);
-  const ocaRimLight = new THREE.PointLight(0xffd888, 14.0, 14, 1.3);
-  ocaRimLight.position.set(-1.6, 2.5, -1.8);
+  // Subtle cool natural forest side-key + soft rim light (replaces neon blue aura)
+  const ocaAuraLight = new THREE.PointLight(0xc2d8ea, 3.0, 8, 1.6);
+  ocaAuraLight.position.set(-0.85, 2.05, 1.25);
+  const ocaRimLight = new THREE.PointLight(0x98b4c8, 4.2, 12, 1.5);
+  ocaRimLight.position.set(1.4, 2.6, -1.6);
   ocaZone.add(ocaAuraLight, ocaRimLight);
 
   const ocaNotes = createBokehParticles({
@@ -853,9 +932,10 @@ export function buildCutHyruleTribes(renderer) {
     subtitle: 'ゴロン族・天空を駆けるリト族・1:43 澄んだオカリナを吹くリンク',
     scene,
     fov: 38,
-    bloomStrength: 0.46,
-    gradeTint: new THREE.Vector3(1.04, 1.00, 0.96),
-    vignette: 0.36,
+    bloomStrength: 0.20,
+    exposure: 0.82,
+    gradeTint: new THREE.Vector3(0.96, 0.99, 0.98),
+    vignette: 0.46,
     update(t, p, camera, shotMode = 'ocarina') {
       sky.material.uniforms.uTime.value = t;
       ocaNotes.material.uniforms.uTime.value = t;
@@ -934,8 +1014,8 @@ export function buildCutBattleMontage(renderer) {
   scene.environment = bakeSkyEnvironment(renderer, sky);
   scene.environmentIntensity = 0.58;
 
-  scene.add(new THREE.HemisphereLight(0x88a8e4, 0x24100a, 0.58));
-  const moonKey = new THREE.DirectionalLight(0xaac8ff, 2.4);
+  scene.add(new THREE.HemisphereLight(0x9ca4a8, 0x2e231a, 0.28));
+  const moonKey = new THREE.DirectionalLight(0xebd8b8, 1.85);
   moonKey.position.set(-22, 34, 18);
   scene.add(moonKey);
 
@@ -977,67 +1057,99 @@ export function buildCutBattleMontage(renderer) {
   const greenTunicMat = new THREE.MeshStandardMaterial({ color: 0x1e4c2e, roughness: 0.80 });
   const blueDressMat = new THREE.MeshStandardMaterial({ color: 0x204b94, roughness: 0.60, metalness: 0.14 });
   const goldGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xfff0a8, emissive: 0xffc83c, emissiveIntensity: 3.4, roughness: 0.14, metalness: 0.85,
+    color: 0xf0dc98, emissive: 0xd8a42c, emissiveIntensity: 1.65, roughness: 0.18, metalness: 0.85,
   });
   const darkArmorMat = new THREE.MeshStandardMaterial({ color: 0x14151c, roughness: 0.28, metalness: 0.88 });
-  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xff2814, emissive: 0xff1e08, emissiveIntensity: 3.8 });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xc42014, emissive: 0x9c1608, emissiveIntensity: 1.45 });
 
-  // --- Zone 1 (Center, x = 0): 2:03-2:05 High-Speed Link vs Dark Knight Sword Duel & 1:32 Courage Stance ---
+  // --- Zone 1 (Center, x = 0): V11 Sculpted Link vs Armored Dark Knight Sword Duel (ref 15_124) ---
   const duelLink = new THREE.Group();
   duelLink.position.set(-1.35, 0, 0);
   duelLink.rotation.y = Math.PI * 0.46;
-  const dlTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.82, 14), greenTunicMat);
-  dlTorso.position.y = 1.25;
-  const dlHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), skinMat);
-  dlHead.position.y = 1.82;
-  const dlHair = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), hairGoldMat);
-  dlHair.position.set(0, 1.86, -0.02);
+  const dlTorso = createDrapedTorso({
+    tunicColor: 0x20422b,
+    mantleColor: 0x162e1e,
+    leatherColor: 0x342216,
+    metalColor: 0xc29e4c,
+    scale: 0.98,
+  });
+  dlTorso.position.y = 1.24;
+  dlTorso.rotation.x = 0.14; // Forward lunge posture
+  const dlHead = createSculptedHead({
+    skinColor: 0xdcb48e,
+    hairColor: 0xc8a454,
+    eyeColor: 0x2c6088,
+    browColor: 0x6e542a,
+    pointedEars: true,
+    hairStyle: 'link',
+    faceDir: 1,
+    scale: 0.98,
+  });
+  dlHead.position.set(0, 1.80, 0.06);
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.68 });
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.08, 0.92, 10), darkArmorMat);
-    leg.position.set(s * 0.17, 0.46, s * 0.14);
-    leg.rotation.x = s * 0.22;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.082, 0.96, 12), bootMat);
+    leg.position.set(s * 0.18, 0.46, s * 0.20);
+    leg.rotation.x = s * 0.32;
     duelLink.add(leg);
   }
   const linkSwordArm = new THREE.Group();
-  linkSwordArm.position.set(0.26, 1.50, 0.08);
-  const lArmMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.52, 6, 10), greenTunicMat);
+  linkSwordArm.position.set(0.26, 1.48, 0.12);
+  const lArmMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.52, 8, 12), greenTunicMat);
   lArmMesh.position.set(0, -0.18, 0.22);
   lArmMesh.rotation.x = Math.PI * 0.35;
-  const linkBlade = createMasterSwordMesh(0.86);
+  const linkBlade = createMasterSwordMesh(0.88);
   linkBlade.position.set(0, -0.22, 0.56);
   linkBlade.rotation.x = -Math.PI * 0.36;
   linkSwordArm.add(lArmMesh, linkBlade);
-  duelLink.add(dlTorso, dlHead, dlHair, linkSwordArm);
+  duelLink.add(dlTorso, dlHead, linkSwordArm);
   scene.add(duelLink);
 
-  // Dark Knight Opponent (black plate armor, horned helm, crimson malice claymore)
+  // Dark Knight Opponent (sculpted plate armor, tattered cloak, angular helm, beveled steel greatsword)
   const darkKnight = new THREE.Group();
   darkKnight.position.set(1.45, 0, 0);
   darkKnight.rotation.y = -Math.PI * 0.46;
-  const dkTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 1.02, 14), darkArmorMat);
+  const dkTorso = createDrapedTorso({
+    tunicColor: 0x161820,
+    mantleColor: 0x0e0f14,
+    leatherColor: 0x1a1514,
+    metalColor: 0x6c727e,
+    armored: true,
+    scale: 1.24,
+  });
   dkTorso.position.y = 1.42;
-  const dkHelm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.36, 10), darkArmorMat);
-  dkHelm.position.y = 2.12;
-  const dkVisor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.22), crimsonMat);
-  dkVisor.position.set(0, 2.12, 0.06);
+  dkTorso.rotation.x = 0.12;
+  const dkCapeMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.92, side: THREE.DoubleSide });
+  const dkCape = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.65, 6, 8), dkCapeMat);
+  dkCape.position.set(0, 1.08, -0.34);
+  dkCape.rotation.x = 0.28;
+  const dkHelm = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.44, 8), darkArmorMat);
+  dkHelm.position.set(0, 2.16, 0.04);
+  const dkFacePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.26, 8), darkArmorMat);
+  dkFacePlate.position.set(0, 2.02, 0.05);
+  const dkVisor = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.028, 0.18), crimsonMat);
+  dkVisor.position.set(0, 2.06, 0.09);
   for (const s of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.44, 6), darkArmorMat);
-    horn.position.set(s * 0.20, 2.38, 0);
-    horn.rotation.z = -s * 0.35;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.02, 10), darkArmorMat);
-    leg.position.set(s * 0.20, 0.51, -s * 0.14);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.42, 8), darkArmorMat);
+    horn.position.set(s * 0.18, 2.34, 0.02);
+    horn.rotation.set(-0.22, 0, -s * 0.38);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.105, 1.04, 12), darkArmorMat);
+    leg.position.set(s * 0.22, 0.51, -s * 0.20);
+    leg.rotation.x = -s * 0.28;
     darkKnight.add(horn, leg);
   }
   const dkSwordArm = new THREE.Group();
-  dkSwordArm.position.set(-0.36, 1.66, 0.10);
-  const dkBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.15, 0.045), darkArmorMat);
+  dkSwordArm.position.set(-0.36, 1.66, 0.12);
+  const dkSteelMat = new THREE.MeshStandardMaterial({ color: 0x424652, roughness: 0.24, metalness: 0.92 });
+  const dkGuard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.08), darkArmorMat);
+  dkGuard.position.set(0, -0.02, 0.34);
+  dkGuard.rotation.x = Math.PI * 0.38;
+  const dkBlade = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.085, 2.05, 4), dkSteelMat);
+  dkBlade.scale.set(1.2, 1.0, 0.30);
   dkBlade.position.set(0, 0.58, 0.65);
   dkBlade.rotation.x = Math.PI * 0.38;
-  const dkEdge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.02, 0.06), crimsonMat);
-  dkEdge.position.copy(dkBlade.position);
-  dkEdge.rotation.copy(dkBlade.rotation);
-  dkSwordArm.add(dkBlade, dkEdge);
-  darkKnight.add(dkTorso, dkHelm, dkVisor, dkSwordArm);
+  dkSwordArm.add(dkGuard, dkBlade);
+  darkKnight.add(dkTorso, dkCape, dkHelm, dkFacePlate, dkVisor, dkSwordArm);
   scene.add(darkKnight);
 
   // Additive Steel Clash Flash + Glowing Slash Arc + Spark Burst Light at Collision Center
@@ -1046,9 +1158,9 @@ export function buildCutBattleMontage(renderer) {
   });
   const clashArc = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 24, 1, -0.8, 1.9), clashArcMat);
   clashArc.position.set(0.05, 1.55, 0.15);
-  const clashLight = new THREE.PointLight(0xffcf64, 24.0, 14, 1.4);
+  const clashLight = new THREE.PointLight(0xffc458, 9.0, 12, 1.55);
   clashLight.position.set(0.05, 1.62, 0.65);
-  const courageLight = new THREE.PointLight(0x70c8ff, 14.0, 12, 1.4);
+  const courageLight = new THREE.PointLight(0x98b4cc, 4.2, 11, 1.6);
   courageLight.position.set(-1.1, 2.2, 1.2);
   scene.add(clashArc, clashLight, courageLight);
 
@@ -1084,7 +1196,7 @@ export function buildCutBattleMontage(renderer) {
   zArcher.add(zaTorso, zaHead, zaHair, bowArmL, bowCurve, arrowGrp);
   bowZone.add(zArcher);
 
-  const bowLight = new THREE.PointLight(0xffdc70, 22.0, 12, 1.4);
+  const bowLight = new THREE.PointLight(0xf0c860, 7.5, 11, 1.55);
   bowLight.position.set(0.85, 1.65, 0.85);
   bowZone.add(bowLight);
 
@@ -1123,7 +1235,7 @@ export function buildCutBattleMontage(renderer) {
     raidZone.add(m);
     moblins.push({ grp: m, baseZ: mz, ph });
   }
-  const raidFireLight = new THREE.PointLight(0xff4a18, 28.0, 24, 1.3);
+  const raidFireLight = new THREE.PointLight(0xe04214, 9.5, 20, 1.5);
   raidFireLight.position.set(0, 3.2, -7.0);
   raidZone.add(raidFireLight);
 
@@ -1145,9 +1257,10 @@ export function buildCutBattleMontage(renderer) {
     subtitle: '廃墟で剣を構えるリンク・光を射るゼルダ・魔物襲撃と黒騎士との高速剣戟',
     scene,
     fov: 38,
-    bloomStrength: 0.62,
-    gradeTint: new THREE.Vector3(1.06, 0.96, 0.94),
-    vignette: 0.44,
+    bloomStrength: 0.24,
+    exposure: 0.84,
+    gradeTint: new THREE.Vector3(1.01, 0.97, 0.93),
+    vignette: 0.50,
     update(t, p, camera, shotMode = 'sword_duel_1') {
       sky.material.uniforms.uTime.value = t;
       duelSparks.material.uniforms.uTime.value = t;

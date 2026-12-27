@@ -1117,20 +1117,32 @@ export const CinemaGradeShader = {
       float b = texture2D(tDiffuse, vUv - caOffset).b;
       vec3 col = vec3(r, g, b);
 
-      // Subtle horizontal anamorphic lens flare whisper on ultra-bright speculars
-      vec3 sL = texture2D(tDiffuse, vUv - vec2(0.014, 0.0)).rgb;
-      vec3 sR = texture2D(tDiffuse, vUv + vec2(0.014, 0.0)).rgb;
-      vec3 hi = max(vec3(0.0), (sL + sR) * 0.5 - 0.82);
-      col += hi * vec3(0.55, 0.78, 1.0) * 0.25;
+      // Restrained horizontal anamorphic lens flare whisper on extreme speculars only
+      vec3 sL = texture2D(tDiffuse, vUv - vec2(0.012, 0.0)).rgb;
+      vec3 sR = texture2D(tDiffuse, vUv + vec2(0.012, 0.0)).rgb;
+      vec3 hi = max(vec3(0.0), (sL + sR) * 0.5 - 0.92);
+      col += hi * vec3(0.55, 0.74, 0.95) * 0.12;
 
-      // Subtle filmic split-tint & gentle S-curve contrast
+      // Live-action filmic grading: deep shadow anchor, soft highlight roll-off, subtle desaturation & split-tone
       col *= uTint;
-      col = mix(col, smoothstep(0.0, 1.0, col), 0.14);
+      col = max(vec3(0.0), col);
+      // Toe compression (crushes lifted greys into rich theatrical blacks)
+      col = pow(col, vec3(1.07));
+      // Gentle shoulder roll-off to prevent blown highlights
+      col = col / (vec3(1.0) + col * 0.16);
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, 0.88);
+      // Filmic split-toning: cool teal shadows, subtle warm highlights
+      float shadowMask = 1.0 - smoothstep(0.04, 0.42, luma);
+      float highMask = smoothstep(0.50, 0.95, luma);
+      col += shadowMask * vec3(-0.008, 0.004, 0.010);
+      col += highMask * vec3(0.012, 0.006, -0.006);
+      col = mix(col, smoothstep(0.0, 1.0, col), 0.18);
 
       // Cinema vignette + 35mm organic film grain
       float dist = length(centered);
-      col *= 1.0 - smoothstep(0.32, 0.92, dist) * uVignette;
-      float grain = (hash(vUv * 1024.0 + fract(uTime * 24.0)) - 0.5) * 0.022;
+      col *= 1.0 - smoothstep(0.28, 0.90, dist) * uVignette;
+      float grain = (hash(vUv * 1024.0 + fract(uTime * 24.0)) - 0.5) * 0.024;
       col = max(vec3(0.0), col + grain);
 
       // Cut transition fade
@@ -1139,3 +1151,285 @@ export const CinemaGradeShader = {
     }
   `,
 };
+
+
+// =============================================================================
+// V11 SCULPTED CHARACTER ANATOMY & DRAPERY HELPERS (Non-primitive facial, hand, torso forms)
+// =============================================================================
+
+/**
+ * Creates a sculpted humanoid head with tapered jawline, brow ridge, nose bridge,
+ * deep eye sockets with non-emissive natural eyes, pointed Hylian ears, and layered hair locks.
+ * Faces +Z by default (pass faceDir: -1 to face -Z).
+ */
+export function createSculptedHead({
+  skinColor = 0xdcb48e,
+  hairColor = 0xb89348,
+  eyeColor = 0x2b5e8a,
+  browColor = 0x6b5024,
+  pointedEars = true,
+  hairStyle = 'link', // 'link' | 'zelda' | 'weathered'
+  faceDir = 1,
+  scale = 1.0,
+} = {}) {
+  const g = new THREE.Group();
+  const z = faceDir;
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.66, metalness: 0.02 });
+  const socketMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(skinColor).multiplyScalar(0.52), roughness: 0.85 });
+  const lipMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(skinColor).multiplyScalar(0.76), roughness: 0.55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.62, metalness: 0.05 });
+  const hairDarkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(hairColor).multiplyScalar(0.74), roughness: 0.72 });
+  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.28, metalness: 0.02 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.20, metalness: 0.08 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x090a0d, roughness: 0.12 });
+  const browMat = new THREE.MeshStandardMaterial({ color: browColor, roughness: 0.78 });
+
+  // Cranium + tapered lower jaw + neck cylinder
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 18), skinMat);
+  cranium.scale.set(0.86, 0.96, 0.94);
+  cranium.position.set(0, 0.025, -0.01 * z);
+  cranium.castShadow = true;
+
+  const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.068, 0.145, 16), skinMat);
+  jaw.scale.set(0.92, 1.0, 0.88);
+  jaw.position.set(0, -0.078, 0.018 * z);
+  jaw.rotation.x = 0.08 * z;
+
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), skinMat);
+  chin.scale.set(0.95, 0.72, 0.85);
+  chin.position.set(0, -0.142, 0.036 * z);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.078, 0.14, 14), skinMat);
+  neck.position.set(0, -0.18, -0.02 * z);
+
+  // Brow ridge & nose bridge
+  const browRidge = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.028, 0.055), skinMat);
+  browRidge.position.set(0, 0.044, 0.115 * z);
+  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.072, 0.036), skinMat);
+  noseBridge.position.set(0, -0.004, 0.138 * z);
+  noseBridge.rotation.x = -0.16 * z;
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), skinMat);
+  noseTip.scale.set(1.1, 0.82, 0.95);
+  noseTip.position.set(0, -0.036, 0.152 * z);
+
+  // Sculpted lips
+  const upperLip = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.011, 0.018), lipMat);
+  upperLip.position.set(0, -0.078, 0.132 * z);
+  const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.013, 0.018), lipMat);
+  lowerLip.position.set(0, -0.090, 0.129 * z);
+
+  g.add(cranium, jaw, chin, neck, browRidge, noseBridge, noseTip, upperLip, lowerLip);
+
+  // Cheekbones, shaded eye sockets, realistic non-emissive eyes, eyelids, brows & ears
+  for (const s of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), skinMat);
+    cheek.scale.set(0.95, 0.72, 0.65);
+    cheek.position.set(s * 0.078, -0.026, 0.092 * z);
+
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), socketMat);
+    socket.scale.set(1.15, 0.78, 0.45);
+    socket.position.set(s * 0.050, 0.016, 0.122 * z);
+
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.020, 12, 10), scleraMat);
+    sclera.scale.set(1.12, 0.74, 0.70);
+    sclera.position.set(s * 0.050, 0.015, 0.131 * z);
+
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 10, 10), irisMat);
+    iris.scale.set(1.0, 1.0, 0.45);
+    iris.position.set(s * 0.050, 0.015, 0.144 * z);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 8), pupilMat);
+    pupil.scale.set(1.0, 1.0, 0.4);
+    pupil.position.set(s * 0.050, 0.015, 0.149 * z);
+
+    const upperLid = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.009, 0.020), socketMat);
+    upperLid.position.set(s * 0.050, 0.029, 0.138 * z);
+    upperLid.rotation.z = -s * 0.08 * z;
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.011, 0.016), browMat);
+    brow.position.set(s * 0.050, 0.047, 0.139 * z);
+    brow.rotation.z = -s * 0.10 * z;
+
+    g.add(cheek, socket, sclera, iris, pupil, upperLid, brow);
+
+    if (pointedEars) {
+      const earBase = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.115, 8), skinMat);
+      earBase.scale.set(0.65, 1.0, 0.55);
+      earBase.position.set(s * 0.155, 0.005, -0.015 * z);
+      earBase.rotation.set(-0.18 * z, -s * 0.35 * z, -s * 1.15);
+      g.add(earBase);
+    }
+  }
+
+  // Layered sculpted hair volume (avoiding simple 2-cone spikes)
+  if (hairStyle !== 'weathered') {
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.164, 20, 16), hairMat);
+    hairCap.scale.set(0.93, 0.98, 1.02);
+    hairCap.position.set(0, 0.045, -0.022 * z);
+    g.add(hairCap);
+
+    // Parted multi-strand bangs & side locks framing the cheekbones
+    const lockSpecs = hairStyle === 'zelda'
+      ? [
+          [-0.085, 0.04, 0.11, 0.038, 0.24, 0.18, 0.24],
+          [0.085, 0.04, 0.11, 0.038, 0.24, 0.18, -0.24],
+          [-0.135, -0.06, 0.03, 0.045, 0.38, 0.06, 0.14],
+          [0.135, -0.06, 0.03, 0.045, 0.38, 0.06, -0.14],
+          [-0.12, -0.14, -0.08, 0.052, 0.44, -0.10, 0.10],
+          [0.12, -0.14, -0.08, 0.052, 0.44, -0.10, -0.10],
+          [0.0, -0.12, -0.14, 0.095, 0.46, -0.16, 0.0],
+        ]
+      : [
+          [-0.072, 0.065, 0.122, 0.036, 0.18, 0.28, 0.30],
+          [-0.022, 0.078, 0.132, 0.032, 0.15, 0.36, 0.14],
+          [0.045, 0.072, 0.128, 0.034, 0.17, 0.32, -0.22],
+          [0.088, 0.052, 0.108, 0.034, 0.20, 0.22, -0.34],
+          [-0.126, -0.028, 0.052, 0.036, 0.26, 0.08, 0.14],
+          [0.126, -0.028, 0.052, 0.036, 0.26, 0.08, -0.14],
+          [-0.108, -0.065, -0.055, 0.046, 0.28, -0.12, 0.10],
+          [0.108, -0.065, -0.055, 0.046, 0.28, -0.12, -0.10],
+          [0.0, -0.055, -0.132, 0.082, 0.30, -0.20, 0.0],
+        ];
+    lockSpecs.forEach(([lx, ly, lz, rad, len, rx, rz], idx) => {
+      const mat = idx % 2 === 0 ? hairMat : hairDarkMat;
+      const lock = new THREE.Mesh(new THREE.ConeGeometry(rad, len, 8), mat);
+      lock.scale.set(1.0, 1.0, 0.62);
+      lock.position.set(lx, ly, lz * z);
+      lock.rotation.set(rx * z, 0, rz);
+      g.add(lock);
+    });
+  } else {
+    // Weathered short beard & brow shadow
+    const stubble = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 12), hairDarkMat);
+    stubble.scale.set(0.92, 0.72, 0.90);
+    stubble.position.set(0, -0.105, 0.035 * z);
+    g.add(stubble);
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/**
+ * Creates an articulated 5-finger hand (palm, thumb + 4 curled two-segment fingers)
+ * suitable for bare skin or dark leather gloves.
+ */
+export function createArticulatedHand({
+  color = 0xdcb48e,
+  roughness = 0.62,
+  metalness = 0.04,
+  side = 1, // 1 = right, -1 = left
+  curl = 0.28,
+  scale = 1.0,
+} = {}) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+  // Rounded palm & wrist
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.075, 12), mat);
+  wrist.rotation.z = Math.PI * 0.5;
+  wrist.position.set(-0.065, 0, 0);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 12), mat);
+  palm.scale.set(1.38, 0.38, 1.08);
+  palm.position.set(0.025, 0, 0);
+  g.add(wrist, palm);
+
+  // Opposable thumb (2 segments)
+  const thumbGrp = new THREE.Group();
+  thumbGrp.position.set(0.015, -0.006, side * 0.058);
+  thumbGrp.rotation.set(0, -side * 0.58, curl * 0.45);
+  const th1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.042, 6, 8), mat);
+  th1.rotation.z = -Math.PI * 0.5;
+  th1.position.set(0.032, 0, 0);
+  const th2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.034, 6, 8), mat);
+  th2.rotation.z = -Math.PI * 0.5 + curl * 0.55;
+  th2.position.set(0.072, 0.010, 0);
+  thumbGrp.add(th1, th2);
+  g.add(thumbGrp);
+
+  // 4 articulated fingers (proximal + distal segments)
+  const fingerLen = [0.052, 0.058, 0.054, 0.044];
+  const fingerZ = [-0.046, -0.016, 0.015, 0.044];
+  for (let i = 0; i < 4; i++) {
+    const fGrp = new THREE.Group();
+    fGrp.position.set(0.095, 0.002, side * fingerZ[i]);
+    fGrp.rotation.y = side * (i - 1.5) * 0.06;
+    const len1 = fingerLen[i];
+    const seg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, len1, 6, 8), mat);
+    seg1.rotation.z = -Math.PI * 0.5 + curl;
+    seg1.position.set(len1 * 0.55, Math.sin(curl) * len1 * 0.45, 0);
+    const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, len1 * 0.78, 6, 8), mat);
+    seg2.rotation.z = -Math.PI * 0.5 + curl * 1.85;
+    seg2.position.set(len1 * 1.15, Math.sin(curl) * len1 * 0.95 + Math.sin(curl * 1.8) * len1 * 0.35, 0);
+    fGrp.add(seg1, seg2);
+    g.add(fGrp);
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/**
+ * Creates a sculpted medieval tunic/armor torso with chest taper, waist belt,
+ * shoulder mantle/pauldrons, and diagonal baldric strap.
+ */
+export function createDrapedTorso({
+  tunicColor = 0x1c3a28,
+  mantleColor = 0x152b1e,
+  leatherColor = 0x2e1e14,
+  metalColor = 0xb89648,
+  armored = false,
+  scale = 1.0,
+} = {}) {
+  const g = new THREE.Group();
+  const tunicMat = new THREE.MeshStandardMaterial({
+    color: tunicColor,
+    roughness: armored ? 0.34 : 0.82,
+    metalness: armored ? 0.78 : 0.05,
+  });
+  const mantleMat = new THREE.MeshStandardMaterial({ color: mantleColor, roughness: 0.88, metalness: 0.04 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: leatherColor, roughness: 0.58, metalness: 0.14 });
+  const buckleMat = new THREE.MeshStandardMaterial({ color: metalColor, roughness: 0.28, metalness: 0.88 });
+
+  // Upper chest (broad) + tapered waist
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.195, 0.44, 18), tunicMat);
+  chest.scale.set(1.12, 1.0, 0.78);
+  chest.position.y = 0.22;
+  chest.castShadow = true;
+
+  const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.215, 0.34, 16), tunicMat);
+  abdomen.scale.set(1.06, 1.0, 0.76);
+  abdomen.position.y = -0.14;
+  abdomen.castShadow = true;
+
+  // Leather belt + metallic buckle + diagonal baldric strap
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.218, 0.085, 18), leatherMat);
+  belt.scale.set(1.08, 1.0, 0.80);
+  belt.position.y = -0.12;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.072, 0.032), buckleMat);
+  buckle.position.set(0, -0.12, 0.172);
+
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.62, 0.028), leatherMat);
+  strap.position.set(0, 0.14, 0.162);
+  strap.rotation.z = -0.58;
+
+  // Draped shoulder mantle / pauldrons
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.048, 10, 20), mantleMat);
+  collar.rotation.x = Math.PI * 0.5;
+  collar.position.set(0, 0.43, 0);
+
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Mesh(
+      new THREE.SphereGeometry(armored ? 0.135 : 0.118, 14, 12),
+      armored ? tunicMat : mantleMat
+    );
+    sh.scale.set(1.15, 0.78, 0.92);
+    sh.position.set(s * 0.26, 0.36, 0);
+    g.add(sh);
+  }
+
+  g.add(chest, abdomen, belt, buckle, strap, collar);
+  g.scale.setScalar(scale);
+  return g;
+}

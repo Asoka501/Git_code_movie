@@ -17,7 +17,7 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=5.0';
+} from './materials_vfx.js?v=11.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -216,10 +216,10 @@ export function buildCutHyruleCastle(renderer) {
   scene.environmentIntensity = 0.78;
 
   // Lighting: Golden morning directional sun + atmospheric sky hemisphere
-  const hemi = new THREE.HemisphereLight(0xd4e8ff, 0x3b4d2b, 0.65);
+  const hemi = new THREE.HemisphereLight(0xb8cfe6, 0x26321b, 0.36);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff0cc, 3.1);
+  const sun = new THREE.DirectionalLight(0xffe9be, 2.05);
   sun.position.copy(sunDir).multiplyScalar(220);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -735,9 +735,10 @@ export function buildCutHyruleCastle(renderer) {
     subtitle: '白亜のハイラル城と湖上の大石橋・草原を駆けるリンクとゼルダ',
     scene,
     fov: 42,
-    bloomStrength: 0.36,
-    gradeTint: new THREE.Vector3(1.03, 1.01, 0.97),
-    vignette: 0.32,
+    bloomStrength: 0.16,
+    exposure: 0.88,
+    gradeTint: new THREE.Vector3(0.98, 1.00, 0.97),
+    vignette: 0.38,
     update(t, p, camera, shotMode = 'castle_wide') {
       sky.material.uniforms.uTime.value = t;
       grass.material.uniforms.uTime.value = t;
@@ -831,10 +832,10 @@ export function buildCutDekuForest(renderer) {
   const pbr = getSharedPBR();
 
   // Deep Forest Lighting: Emerald canopy ambient + bright sunbeam key light
-  const hemi = new THREE.HemisphereLight(0x7ab874, 0x09130b, 0.62);
+  const hemi = new THREE.HemisphereLight(0x4b7848, 0x050b06, 0.22);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xe6f9c0, 3.4);
+  const sun = new THREE.DirectionalLight(0xd2e8aa, 1.75);
   sun.position.copy(sunDir).multiplyScalar(85);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -1081,11 +1082,11 @@ export function buildCutDekuForest(renderer) {
   pedGroup.add(masterSword);
 
   // Dedicated hero key + Deku hollow rim lights so Master Sword steel & gnarled bark gleam vividly
-  const swordKeyLight = new THREE.PointLight(0xf6ffd6, 16.0, 22, 1.1);
+  const swordKeyLight = new THREE.PointLight(0xe6f2c0, 5.2, 18, 1.35);
   swordKeyLight.position.set(1.8, 4.4, 2.6);
   scene.add(swordKeyLight);
 
-  const dekuRimLight = new THREE.PointLight(0xa4f29c, 22.0, 32, 1.1);
+  const dekuRimLight = new THREE.PointLight(0x6db86a, 6.2, 26, 1.35);
   dekuRimLight.position.set(0, 7.8, -10.5);
   scene.add(dekuRimLight);
 
@@ -1261,7 +1262,7 @@ export function buildCutDekuForest(renderer) {
 
   const villageTimberMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 0.88 });
   const villageRoofMat = new THREE.MeshStandardMaterial({ color: 0x263f1e, roughness: 0.90 });
-  const lanternGlowMat = new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffaa38, emissiveIntensity: 3.2 });
+  const lanternGlowMat = new THREE.MeshStandardMaterial({ color: 0xffd688, emissive: 0xff9828, emissiveIntensity: 1.75 });
   for (const [hx, hz, sc] of [[-12.8, -4.5, 1.0], [-15.2, -9.2, 1.15], [13.2, -5.8, 0.95]]) {
     const hy = evalForestHeight(hx, hz);
     const hut = new THREE.Group();
@@ -1274,7 +1275,7 @@ export function buildCutDekuForest(renderer) {
     const win = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.16), lanternGlowMat);
     win.position.set(hx < 0 ? 1.48 : -1.48, 1.25, 0.55);
     win.rotation.y = hx < 0 ? 1.2 : -1.2;
-    const hutLight = new THREE.PointLight(0xffb448, 4.5, 10, 1.6);
+    const hutLight = new THREE.PointLight(0xffa43c, 2.2, 9, 1.7);
     hutLight.position.set(hx < 0 ? 2.1 : -2.1, 1.5, 0.8);
     hut.add(walls, roof, win, hutLight);
     scene.add(hut);
@@ -1308,9 +1309,10 @@ export function buildCutDekuForest(renderer) {
     subtitle: '木漏れ日のゴッドレイ・コログと妖精が舞う退魔の剣とデクの樹',
     scene,
     fov: 39,
-    bloomStrength: 0.46,
-    gradeTint: new THREE.Vector3(0.96, 1.04, 0.96),
-    vignette: 0.40,
+    bloomStrength: 0.20,
+    exposure: 0.80,
+    gradeTint: new THREE.Vector3(0.93, 1.01, 0.94),
+    vignette: 0.48,
     update(t, p, camera, shotMode = 'pedestal') {
       sky.material.uniforms.uTime.value = t;
       ferns.material.uniforms.uTime.value = t;

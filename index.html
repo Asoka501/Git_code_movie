@@ -457,7 +457,7 @@
     <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
     <div id="cutBadge" aria-hidden="true">
-      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V10 (SHOT 01/41) &bull;</span>
+      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V11 (SHOT 01/41) &bull;</span>
       <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
@@ -537,28 +537,28 @@
     import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
-    import { CinemaGradeShader } from './materials_vfx.js?v=5.0';
-    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=7.0';
-    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=7.0';
+    import { CinemaGradeShader } from './materials_vfx.js?v=11.0';
+    import { buildCutHyruleCastle, buildCutDekuForest } from './cuts_overworld.js?v=11.0';
+    import { buildCutWaterShrine, buildCutSkyIslands } from './cuts_sanctuary_sky.js?v=11.0';
     import {
       buildCutAlpineCloudSea,
       buildCutForestWaterfall,
       buildCutBloodMoon,
       buildCutRuinedCastle,
-    } from './cuts_drama_batch2.js?v=7.0';
+    } from './cuts_drama_batch2.js?v=11.0';
     import {
       buildCutHoodedHero,
       buildCutBadlandsMushroom,
       buildCutLavaThrone,
       buildCutTwilightCrag,
       buildCutTitleFinale,
-    } from './cuts_finale_batch3.js?v=8.0';
+    } from './cuts_finale_batch3.js?v=11.0';
     import {
       buildCutAncientTomeChamber,
       buildCutRoyalSanctum,
       buildCutHyruleTribes,
       buildCutBattleMontage,
-    } from './cuts_montage_batch4.js?v=9.0';
+    } from './cuts_montage_batch4.js?v=11.0';
     import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=10.0';
 
     // Exact 2:18 (138.0s) 42-Shot Fast-Cut Montage Timeline aligned 1-to-1 with official trailer acts, cards, blackouts & audio
@@ -700,7 +700,7 @@ ${d.en}` }));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.86;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -721,9 +721,9 @@ ${d.en}` }));
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)),
-      0.42,
-      0.58,
-      0.88
+      0.24,
+      0.46,
+      0.94
     );
     if (!supportsHalfFloat) {
       bloomPass.renderTargetBright.texture.type = THREE.UnsignedByteType;
@@ -1125,6 +1125,7 @@ ${d.en}` }));
         camera.fov = cut.fov;
         camera.updateProjectionMatrix();
         bloomPass.strength = cut.bloomStrength;
+        renderer.toneMappingExposure = cut.exposure ?? 0.86;
         gradePass.uniforms.uTint.value.copy(cut.gradeTint);
         gradePass.uniforms.uVignette.value = cut.vignette;
       }
@@ -1132,7 +1133,7 @@ ${d.en}` }));
       if (shot.idx !== activeShotIdx) {
         activeShotIdx = shot.idx;
         if (cutBadgeKicker) {
-          cutBadgeKicker.textContent = `3D VFX V10 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
+          cutBadgeKicker.textContent = `3D VFX V11 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
         }
         cutBadgeTitle.textContent = shot.label;
 

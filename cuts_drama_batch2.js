@@ -21,8 +21,8 @@ import {
   createVolumetricGodRay,
   createWindGrassField,
   createBokehParticles,
-} from './materials_vfx.js?v=11.0';
-import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
+} from './materials_vfx.js?v=12.0';
+import { createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=12.0';
 import { createWaterfallCurtain } from './cuts_sanctuary_sky.js?v=7.0';
 
 function sHash(n) {

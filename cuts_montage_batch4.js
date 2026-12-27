@@ -18,13 +18,15 @@ import {
   createSculptedHead,
   createArticulatedHand,
   createDrapedTorso,
-} from './materials_vfx.js?v=11.0';
-import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
+  createWovenHood,
+  createFlowingCape,
+} from './materials_vfx.js?v=12.0';
+import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=12.0';
 import {
   createNaturalCarvedRockMaterial,
   createFireFlames,
   createSmokePlume,
-} from './cuts_drama_batch2.js?v=11.0';
+} from './cuts_drama_batch2.js?v=12.0';
 
 function makeCanvasTexture(w, h, drawFn) {
   const c = document.createElement('canvas');
@@ -223,9 +225,9 @@ export function buildCutAncientTomeChamber(renderer) {
     faceDir: 1,
     scale: 1.48,
   });
-  const mHood = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.72), manCloak);
-  mHood.scale.set(1.02, 1.15, 1.15);
-  mHood.position.set(0, 0.06, -0.08);
+  const mHood = createWovenHood({ color: 0x151110, scale: 1.44 });
+  mHood.rotation.y = Math.PI;
+  mHood.position.set(0, -0.14, -0.08);
   manGrp.add(mHead, mHood);
   doorZone.add(manGrp);
 
@@ -1119,10 +1121,9 @@ export function buildCutBattleMontage(renderer) {
   });
   dkTorso.position.y = 1.42;
   dkTorso.rotation.x = 0.12;
-  const dkCapeMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.92, side: THREE.DoubleSide });
-  const dkCape = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.65, 6, 8), dkCapeMat);
-  dkCape.position.set(0, 1.08, -0.34);
-  dkCape.rotation.x = 0.28;
+  const dkCape = createFlowingCape({ color: 0x121318, width: 1.05, length: 1.68 });
+  dkCape.position.set(0, 1.08, -0.32);
+  dkCape.rotation.x = 0.22;
   const dkHelm = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.44, 8), darkArmorMat);
   dkHelm.position.set(0, 2.16, 0.04);
   const dkFacePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.26, 8), darkArmorMat);
@@ -1171,13 +1172,34 @@ export function buildCutBattleMontage(renderer) {
 
   const zArcher = new THREE.Group();
   zArcher.position.set(0, 0, 0);
-  const zaTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.34, 1.38, 16), blueDressMat);
-  zaTorso.position.y = 0.88;
-  const zaHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), skinMat);
-  zaHead.position.y = 1.74;
-  const zaHair = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.68, 10), hairGoldMat);
-  zaHair.position.set(-0.08, 1.56, -0.10);
-  zaHair.rotation.z = 0.28;
+  const zaTorso = createDrapedTorso({
+    tunicColor: 0x1e3c6e,
+    mantleColor: 0x162b50,
+    leatherColor: 0x3b2a1a,
+    metalColor: 0xd8b454,
+    scale: 1.02,
+  });
+  zaTorso.position.y = 1.20;
+  zaTorso.rotation.y = Math.PI * 0.48;
+  const zaSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.38, 0.95, 18), blueDressMat);
+  zaSkirt.position.y = 0.48;
+  const zaCape = createFlowingCape({ color: 0x18325c, width: 0.82, length: 1.35 });
+  zaCape.position.set(-0.28, 1.05, 0);
+  zaCape.rotation.set(0, -Math.PI * 0.5, 0.16);
+  const zaHead = createSculptedHead({
+    skinColor: 0xe0ba96,
+    hairColor: 0xc29e54,
+    eyeColor: 0x2c6858,
+    browColor: 0x6b4e24,
+    pointedEars: true,
+    hairStyle: 'zelda',
+    faceDir: 1,
+    scale: 1.02,
+  });
+  zaHead.position.y = 1.76;
+  zaHead.rotation.y = Math.PI * 0.46;
+  const zaHair = new THREE.Group(); // Ribbon hair integrated inside V12 createSculptedHead
+  zaHair.add(zaSkirt, zaCape);
   // Extended bow arm (+X) & drawing arm
   const bowArmL = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.56, 6, 8), blueDressMat);
   bowArmL.rotation.z = Math.PI * 0.5;

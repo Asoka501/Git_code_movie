@@ -33,6 +33,11 @@
 - `materials_vfx.js` / `cuts_overworld.js` / `cuts_drama_batch2.js` / `cuts_sanctuary_sky.js` / `cuts_finale_batch3.js` / `cuts_montage_batch4.js` — 全17の3Dワールド＆PBR/GLSLシェーダー群
 - `vendor/three/` — ローカル同梱 `three@0.170.0` モジュール一式
 
+### V12 アップデート（Issue #6 解消 — 100%純コード・キャラクター造形基盤の全面刷新）
+- **単一連続メッシュの解剖学的頂点スカルプト (`createSculptedHead`)**: 球・箱・円柱の継ぎ目構造を廃止し、高分割単一メッシュ（48×36）の頂点を連続数式で変形（顎テーパー・眉骨・眼窩凹み・連続鼻梁・頬骨・上下唇）してシームレスな有機曲面へ刷新。
+- **高解像度プロシージャル PBR テクスチャ動的生成 (`getProceduralFacePBR` / `getProceduralHairPBR` / `getProceduralClothPBR`)**: 起動時に Canvas 2D で顔の血色・毛穴・虹彩繊維・まつ毛・1本ずつの眉毛・唇・無精髭・リネン織物・革の擦れを `map`/`bumpMap`/`roughnessMap` として動的生成。
+- **簡易 SSS 肌シェーダー＆リボン毛束＆織物フード/マント**: `createSkinSSSMaterial`（`onBeforeCompile` で暖色サブサーフェス散乱＋産毛フレネル）、`createRibbonHair`（`CatmullRomCurve3` による24本以上の帯状毛束）、`createWovenHood` / `createFlowingCape`（プリーツ付き織物布）、`LatheGeometry` 連続胴体を全主要キャラ（フードのリンク、扉の男、炎のゼルダ＆侍女、オカリナリンク、剣戟リンク＆ダークナイト、弓のゼルダ）へ全面適用。
+
 ### V11 アップデート（Issue #5 解消 — シネマティック暗部設計・過剰発光抑制・キャラ造形＆シーン密度刷新）
 - **フィルム・トーンスケール＆カット別露出制御**: `index.html` の `toneMappingExposure` を `1.06 → 0.86`（カット別 `0.78–0.88`）へ、`UnrealBloomPass` 閾値を `0.88 → 0.94`・各カットの `bloomStrength` を `0.16–0.26` へ引き締め、`CinemaGradeShader` に暗部ブラッククラッシュ・ハイライトロールオフ・デサチュレーション・ティール/アンバーのスプリットトーンを実装。
 - **全17ワールドのキアロスクーロ再ライティング**: デクの樹の森・ブラッドムーン・古書と扉・フードのリンク・ゼルダの炎・オカリナ・ゾーラの里・剣戟バトル・タイトルフィナーレの過剰な `HemisphereLight`/`PointLight`/`emissiveIntensity` を本家フレーム基準で抑制。

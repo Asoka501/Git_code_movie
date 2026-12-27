@@ -20,14 +20,16 @@ import {
   createWindGrassField,
   createSculptedHead,
   createDrapedTorso,
+  createWovenHood,
+  createFlowingCape,
   createBokehParticles,
-} from './materials_vfx.js?v=11.0';
-import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=11.0';
+} from './materials_vfx.js?v=12.0';
+import { createMasterSwordMesh, createDisplacedBoulder, createMistPlane } from './cuts_overworld.js?v=12.0';
 import {
   createNaturalCarvedRockMaterial,
   createFireFlames,
   createSmokePlume,
-} from './cuts_drama_batch2.js?v=11.0';
+} from './cuts_drama_batch2.js?v=12.0';
 
 function sHash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -192,27 +194,11 @@ export function buildCutHoodedHero(renderer) {
   });
   faceGrp.position.set(0, 1.84, -0.02);
 
-  // Heavy woven hood cowl with folded rim, dark inner shadow lining & draped tail
+  // V12 Pleated woven linen hood with deep shadow interior & draped folds
   const hoodLiftPivot = new THREE.Group();
   hoodLiftPivot.position.set(0, 1.72, 0.12);
-  const hoodInnerMat = new THREE.MeshStandardMaterial({ color: 0x09130c, roughness: 0.96, side: THREE.BackSide });
-  const hoodShell = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.72), cloakGreenMat);
-  hoodShell.scale.set(1.02, 1.18, 1.24);
-  hoodShell.position.set(0, 0.14, -0.10);
-  hoodShell.rotation.x = 0.24;
-  hoodShell.castShadow = true;
-  const hoodInner = new THREE.Mesh(new THREE.SphereGeometry(0.224, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.72), hoodInnerMat);
-  hoodInner.scale.copy(hoodShell.scale);
-  hoodInner.position.copy(hoodShell.position);
-  hoodInner.rotation.copy(hoodShell.rotation);
-  const hoodBrim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.042, 10, 22, Math.PI * 1.28), cloakGreenMat);
-  hoodBrim.position.set(0, 0.13, -0.24);
-  hoodBrim.rotation.set(0.22, 0, -Math.PI * 0.14);
-  const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.42, 14), cloakGreenMat);
-  hoodTip.scale.set(0.95, 1.0, 0.72);
-  hoodTip.position.set(0, 0.15, 0.08);
-  hoodTip.rotation.x = 1.12;
-  hoodLiftPivot.add(hoodShell, hoodInner, hoodBrim, hoodTip);
+  const wovenHood = createWovenHood({ color: 0x183422, scale: 1.02 });
+  hoodLiftPivot.add(wovenHood);
 
   const faceKeyLight = new THREE.PointLight(0xffe0a6, 0.0, 5.5, 1.6);
   faceKeyLight.position.set(-0.42, 2.00, -0.95);

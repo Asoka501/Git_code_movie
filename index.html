@@ -144,6 +144,103 @@
     }
     #subtitleOverlay.visible { opacity: 1; }
 
+    /* Cinematic Studio Logos (0:01-0:08), Mid Intertitles & 2:16-2:18 End Slate */
+    #cinemaCard {
+      position: fixed;
+      inset: 0;
+      z-index: 7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--bar-h) + 18px) clamp(20px, 6vw, 72px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+    }
+    #cinemaCard.visible { visibility: visible; }
+    #cinemaCard[data-kind="studio"] {
+      background: radial-gradient(ellipse at center, rgba(4, 10, 18, 0.42) 0%, rgba(4, 10, 18, 0.0) 64%);
+    }
+    #cinemaCard[data-kind="intertitle"] {
+      background: radial-gradient(ellipse at center, rgba(2, 5, 11, 0.88) 0%, rgba(1, 3, 7, 0.72) 62%, rgba(0, 0, 0, 0.48) 100%);
+    }
+    #cinemaCard[data-kind="endslate"] {
+      background: radial-gradient(ellipse at center, rgba(5, 8, 14, 0.96) 0%, rgba(0, 0, 0, 0.98) 100%);
+    }
+    .card-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(8px, 1.5dvh, 16px);
+      max-inline-size: min(920px, 92dvw);
+      will-change: transform, opacity;
+    }
+    .card-crest {
+      width: 34px;
+      height: 30px;
+      display: none;
+      filter: drop-shadow(0 0 14px rgba(240, 206, 114, 0.55));
+    }
+    #cinemaCard[data-kind="endslate"] .card-crest {
+      display: block;
+    }
+    .card-kicker {
+      font-size: clamp(0.68rem, 0.58rem + 0.35vw, 0.86rem);
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: rgba(232, 214, 170, 0.82);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    }
+    .card-kicker:empty { display: none; }
+    .card-main {
+      font-weight: 600;
+      line-height: 1.32;
+      background: linear-gradient(180deg, #fff9e6 0%, #f1d27d 58%, #b98f36 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 18px rgba(0, 0, 0, 0.92));
+    }
+    #cinemaCard[data-kind="studio"] .card-main {
+      font-size: clamp(1.35rem, 0.95rem + 2.2vw, 2.75rem);
+      letter-spacing: 0.24em;
+    }
+    #cinemaCard[data-kind="intertitle"] .card-main {
+      font-size: clamp(1.45rem, 0.95rem + 2.6vw, 3.1rem);
+      letter-spacing: 0.22em;
+    }
+    #cinemaCard[data-kind="endslate"] .card-main {
+      font-size: clamp(1.2rem, 0.85rem + 2.1vw, 2.45rem);
+      letter-spacing: 0.14em;
+    }
+    .card-rule {
+      inline-size: clamp(80px, 18vw, 220px);
+      block-size: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(242, 210, 128, 0.82) 50%, transparent 100%);
+    }
+    .card-sub {
+      color: #f6efe0;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    }
+    #cinemaCard[data-kind="studio"] .card-sub {
+      font-size: clamp(0.68rem, 0.60rem + 0.30vw, 0.84rem);
+      letter-spacing: 0.28em;
+      color: rgba(235, 226, 204, 0.85);
+    }
+    #cinemaCard[data-kind="intertitle"] .card-sub {
+      font-size: clamp(1.05rem, 0.82rem + 1.15vw, 1.72rem);
+      letter-spacing: 0.22em;
+      font-weight: 600;
+    }
+    #cinemaCard[data-kind="endslate"] .card-sub {
+      font-size: clamp(0.76rem, 0.66rem + 0.45vw, 1.02rem);
+      letter-spacing: 0.28em;
+      color: rgba(238, 214, 152, 0.9);
+    }
+    .card-sub:empty { display: none; }
+
     /* Startup shader pre-compile veil */
     #loader {
       position: fixed;
@@ -364,6 +461,20 @@
       <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
+    <div id="cinemaCard" aria-hidden="true">
+      <div class="card-inner" id="cinemaCardInner">
+        <svg class="card-crest" viewBox="0 0 64 56" aria-hidden="true">
+          <polygon points="32,2 47,28 17,28" fill="#ebd080" />
+          <polygon points="17,30 32,56 2,56" fill="#ebd080" />
+          <polygon points="47,30 62,56 32,56" fill="#ebd080" />
+        </svg>
+        <div class="card-kicker" id="cinemaCardKicker"></div>
+        <div class="card-main" id="cinemaCardMain"></div>
+        <div class="card-rule" aria-hidden="true"></div>
+        <div class="card-sub" id="cinemaCardSub"></div>
+      </div>
+    </div>
+
     <div id="subtitleOverlay" aria-live="polite"></div>
     <p id="liveStatus" class="visually-hidden" role="status"></p>
   </main>
@@ -388,17 +499,18 @@
         <button id="lockCutBtn" type="button" aria-pressed="false" title="現在のカットを単体ループ固定 (R)">🔁 カット固定: OFF</button>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
-      <div class="stem-group" role="group" aria-label="音声4ステム個別切替">
+      <div class="stem-group" role="group" aria-label="音声4ステム個別切替とセリフ音声モード">
         <button id="stemBgmBtn" class="stem-btn" type="button" aria-pressed="true" title="BGM オン／オフ">🎵 BGM</button>
         <button id="stemAmbBtn" class="stem-btn" type="button" aria-pressed="true" title="環境音 オン／オフ">🌿 環境音</button>
         <button id="stemSfxBtn" class="stem-btn" type="button" aria-pressed="true" title="効果音 オン／オフ">⚔️ 効果音</button>
         <button id="stemDlgBtn" class="stem-btn" type="button" aria-pressed="true" title="セリフ オン／オフ">🎙️ セリフ</button>
+        <button id="dlgModeBtn" class="stem-btn" type="button" aria-label="セリフ音声モード: 英語ナレーション" title="セリフ音声モード切替（英語 / 日本語 / Web Audio フォルマント単体）">🌐 英語</button>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
       <div class="scrub-wrap">
         <label for="scrub" class="visually-hidden">再生位置</label>
-        <input id="scrub" type="range" min="0" max="137" step="0.02" value="0" />
-        <span id="timeLabel">0:00 / 2:17</span>
+        <input id="scrub" type="range" min="0" max="138" step="0.02" value="0" />
+        <span id="timeLabel">0:00 / 2:18</span>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
       <button id="fsBtn" type="button" aria-pressed="false" title="全画面切替 (F)">⛶ 全画面</button>
@@ -441,25 +553,25 @@
       buildCutTwilightCrag,
       buildCutTitleFinale,
     } from './cuts_finale_batch3.js?v=5.1';
-    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=6.0';
+    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=6.1';
 
-    // Exact 2:17 (137.0s) cinematic timeline aligned to the reference trailer's acts & hits
+    // Exact 2:18 (138.0s) cinematic timeline aligned to the reference trailer's acts, cards & end-slate
     const CUT_TIMELINE = [
-      { start: 0.0,   end: 10.0,  duration: 10.0 }, // 01 Alpine Cloud-Sea Opening
+      { start: 0.0,   end: 10.0,  duration: 10.0 }, // 01 Alpine Cloud-Sea Opening (+ homage studio logos)
       { start: 10.0,  end: 20.0,  duration: 10.0 }, // 02 Hyrule Castle & Meadow
       { start: 20.0,  end: 30.0,  duration: 10.0 }, // 03 Great Deku Tree & Sacred Grove
       { start: 30.0,  end: 38.0,  duration: 8.0  }, // 04 Forest Waterfall & Three Riders
       { start: 38.0,  end: 48.0,  duration: 10.0 }, // 05 Blood Moon Over Gothic Spires
       { start: 48.0,  end: 61.0,  duration: 13.0 }, // 06 Ruined Castle & Calamity Fire
-      { start: 61.0,  end: 74.0,  duration: 13.0 }, // 07 Hooded Hero & Dawn Precipice
+      { start: 61.0,  end: 74.0,  duration: 13.0 }, // 07 Hooded Hero & Dawn Precipice (+ 1:09 card)
       { start: 74.0,  end: 84.0,  duration: 10.0 }, // 08 Badlands & Luminous Mushroom Cavern
       { start: 84.0,  end: 95.0,  duration: 11.0 }, // 09 Volcanic Lava Cavern & Demon King
       { start: 95.0,  end: 104.0, duration: 9.0  }, // 10 Flooded Water Shrine
-      { start: 104.0, end: 113.0, duration: 9.0  }, // 11 Twilight Crag & Horned Beast
+      { start: 104.0, end: 113.0, duration: 9.0  }, // 11 Twilight Crag & Horned Beast (+ 1:48 / 1:52 cards)
       { start: 113.0, end: 123.0, duration: 10.0 }, // 12 Sky Islands Archipelago
-      { start: 123.0, end: 137.0, duration: 14.0 }, // 13 THE LEGEND OF ZELDA Title Finale
+      { start: 123.0, end: 138.0, duration: 15.0 }, // 13 THE LEGEND OF ZELDA Title Finale & 2:16-2:18 End Slate
     ];
-    const TOTAL_DURATION = CUT_TIMELINE[CUT_TIMELINE.length - 1].end; // 137.0s (2:17)
+    const TOTAL_DURATION = CUT_TIMELINE[CUT_TIMELINE.length - 1].end; // 138.0s (2:18)
 
     function getCutSlotAtTime(t) {
       const clamped = Math.max(0, Math.min(TOTAL_DURATION - 0.001, t));
@@ -470,12 +582,20 @@
       return { idx: last, ...CUT_TIMELINE[last] };
     }
 
-    // Master subtitle track synced directly to the 2:17 narrator dialogue cues
-    const SUBTITLES = [
-      { t0: 1.8, t1: 7.8, text: 'はるか古の物語──' },
-      ...TRAILER_DIALOGUE.map((d) => ({ t0: d.t0, t1: d.t1, text: `${d.ja}
-${d.en}` })),
+    // Opening homage studio logos (0:01-0:08), mid-trailer intertitles (1:09 / 1:48 / 1:52) & end slate (2:16-2:18)
+    const CINEMA_CARDS = [
+      { id: 'studio-1', kind: 'studio', t0: 0.9,   t1: 2.6,   kicker: 'CODE CINEMA PRESENTS',    main: 'HYRULE STUDIOS',        sub: 'REALTIME WEBGL2 PRESENTATION' },
+      { id: 'studio-2', kind: 'studio', t0: 2.7,   t1: 4.4,   kicker: 'IN ASSOCIATION WITH',     main: 'VOLUMETRIC PICTURES',   sub: 'THREE.JS PBR & GLSL SHADERS' },
+      { id: 'studio-3', kind: 'studio', t0: 4.5,   t1: 6.2,   kicker: 'SOUND ARCHITECTURE BY',   main: 'TRIFORCE AUDIO WORKS',  sub: '4-STEM PROCEDURAL SYNTHESIS' },
+      { id: 'studio-4', kind: 'studio', t0: 6.3,   t1: 8.1,   kicker: 'A CODE-ONLY HOMAGE',      main: 'LEGEND OF CODE',        sub: 'FAN-MADE TRAILER RECREATION' },
+      { id: 'card-april',    kind: 'intertitle', t0: 68.4,  t1: 71.8,  kicker: '', main: 'THIS APRIL',             sub: '4月29日' },
+      { id: 'card-stories',  kind: 'intertitle', t0: 107.4, t1: 110.8, kicker: '', main: 'THERE ARE MANY STORIES', sub: '数多ある物語から' },
+      { id: 'card-legend',   kind: 'intertitle', t0: 111.4, t1: 114.8, kicker: '', main: 'BUT ONLY ONE LEGEND',    sub: 'ただ一つの伝説が始まる' },
+      { id: 'card-endslate', kind: 'endslate',   t0: 135.6, t1: 138.05, kicker: '', main: '2027年4月29日（木・祝）全国劇場公開', sub: 'IN THEATERS APRIL 29, 2027', holdEnd: true },
     ];
+
+    // Master subtitle track synced 1-to-1 to the 2:18 official Japanese narrator dialogue cues
+    const SUBTITLES = TRAILER_DIALOGUE.map((d) => ({ t0: d.t0, t1: d.t1, text: `${d.ja}\n${d.en}` }));
 
     const canvas = document.getElementById('glCanvas');
     const loader = document.getElementById('loader');
@@ -483,6 +603,11 @@ ${d.en}` })),
     const loaderText = document.getElementById('loaderText');
     const cutBadge = document.getElementById('cutBadge');
     const cutBadgeTitle = document.getElementById('cutBadgeTitle');
+    const cinemaCard = document.getElementById('cinemaCard');
+    const cinemaCardInner = document.getElementById('cinemaCardInner');
+    const cinemaCardKicker = document.getElementById('cinemaCardKicker');
+    const cinemaCardMain = document.getElementById('cinemaCardMain');
+    const cinemaCardSub = document.getElementById('cinemaCardSub');
     const subtitleOverlay = document.getElementById('subtitleOverlay');
     const liveStatus = document.getElementById('liveStatus');
     const audioToast = document.getElementById('audioToast');
@@ -491,10 +616,12 @@ ${d.en}` })),
     const playBtn = document.getElementById('playBtn');
     const audioBtn = document.getElementById('audioBtn');
     const lockCutBtn = document.getElementById('lockCutBtn');
+    const dlgModeBtn = document.getElementById('dlgModeBtn');
     const scrub = document.getElementById('scrub');
     const timeLabel = document.getElementById('timeLabel');
     const fsBtn = document.getElementById('fsBtn');
     const chipsDiv = document.getElementById('chips');
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // --- 1. Initialize WebGL2 PBR Renderer + HDR Post-Processing Composer ---
     const renderer = new THREE.WebGLRenderer({
@@ -767,6 +894,34 @@ ${d.en}` })),
       });
     });
 
+    const DLG_MODE_LABELS = {
+      en:      { btn: '🌐 英語',   announce: '英語ナレーション' },
+      ja:      { btn: '🇯🇵 日本語', announce: '日本語ナレーション' },
+      formant: { btn: '🎛️ 合成声', announce: 'Web Audio フォルマント単体' },
+    };
+
+    function syncDlgModeBtn(mode) {
+      if (!dlgModeBtn) return;
+      const meta = DLG_MODE_LABELS[mode] || DLG_MODE_LABELS.en;
+      dlgModeBtn.textContent = meta.btn;
+      dlgModeBtn.setAttribute('aria-label', `セリフ音声モード: ${meta.announce}`);
+    }
+
+    if (dlgModeBtn) {
+      syncDlgModeBtn(audio.getDialogueMode());
+      dlgModeBtn.addEventListener('click', () => {
+        if (!audio.enabled) {
+          audio.enable();
+          syncAudioBtn(true);
+          audioToast.classList.add('hidden');
+        }
+        const nextMode = audio.cycleDialogueMode();
+        syncDlgModeBtn(nextMode);
+        const meta = DLG_MODE_LABELS[nextMode] || DLG_MODE_LABELS.en;
+        liveStatus.textContent = `セリフ音声モード: ${meta.announce}`;
+      });
+    }
+
     scrub.addEventListener('pointerdown', () => { isScrubbing = true; });
     window.addEventListener('pointerup', () => { isScrubbing = false; });
     window.addEventListener('pointercancel', () => { isScrubbing = false; });
@@ -831,6 +986,59 @@ ${d.en}` })),
       });
     }
 
+    let activeCardId = '';
+    let activeSubtitleText = '';
+
+    function smoothstep(edge0, edge1, x) {
+      const k = Math.max(0, Math.min(1, (x - edge0) / Math.max(0.0001, edge1 - edge0)));
+      return k * k * (3 - 2 * k);
+    }
+
+    function updateCinemaCard(t) {
+      let card = null;
+      for (const c of CINEMA_CARDS) {
+        if (t >= c.t0 && t <= c.t1) {
+          card = c;
+          break;
+        }
+      }
+      if (!card) {
+        if (activeCardId !== '') {
+          activeCardId = '';
+          cinemaCard.classList.remove('visible');
+          cinemaCard.style.opacity = '0';
+          cinemaCard.removeAttribute('data-kind');
+        }
+        return;
+      }
+
+      if (activeCardId !== card.id) {
+        activeCardId = card.id;
+        cinemaCard.dataset.kind = card.kind;
+        cinemaCardKicker.textContent = card.kicker || '';
+        cinemaCardMain.textContent = card.main || '';
+        cinemaCardSub.textContent = card.sub || '';
+        cinemaCard.classList.add('visible');
+      }
+
+      const dur = Math.max(0.4, card.t1 - card.t0);
+      const localT = t - card.t0;
+      const fadeIn = smoothstep(0, Math.min(0.42, dur * 0.28), localT);
+      const fadeOut = card.holdEnd ? 1.0 : smoothstep(0, Math.min(0.42, dur * 0.28), card.t1 - t);
+      const alpha = Math.min(fadeIn, fadeOut);
+      cinemaCard.style.opacity = alpha.toFixed(3);
+
+      if (!prefersReducedMotion) {
+        const progress = Math.max(0, Math.min(1, localT / dur));
+        const scale = card.kind === 'endslate'
+          ? 0.985 + progress * 0.02
+          : 0.97 + progress * 0.045;
+        cinemaCardInner.style.transform = `scale(${scale.toFixed(4)})`;
+      } else {
+        cinemaCardInner.style.transform = 'none';
+      }
+    }
+
     function renderAt(t) {
       const slot = getCutSlotAtTime(t);
       const idx = Math.min(cuts.length - 1, slot.idx);
@@ -876,6 +1084,9 @@ ${d.en}` })),
       cut.update(t, localP, camera);
       composer.render();
 
+      // Update opening homage studio logos, mid-trailer intertitles & 2:16-2:18 end slate
+      updateCinemaCard(t);
+
       // Update HTML trailer subtitle overlay
       let subStr = '';
       for (const s of SUBTITLES) {
@@ -884,6 +1095,7 @@ ${d.en}` })),
           break;
         }
       }
+      activeSubtitleText = subStr;
       if (subStr) {
         if (subtitleOverlay.textContent !== subStr) subtitleOverlay.textContent = subStr;
         subtitleOverlay.classList.add('visible');
@@ -929,7 +1141,27 @@ ${d.en}` })),
         seekTo,
         pause: () => { if (playing) togglePlay(); },
         play: () => { if (!playing) togglePlay(); },
-        getState: () => ({ curTime, totalDuration: TOTAL_DURATION, playing, activeCutIdx, totalCuts: cuts.length, supportsHalfFloat, stems: audio.getStemStates() }),
+        setDialogueMode: (mode) => {
+          const m = audio.setDialogueMode(mode);
+          syncDlgModeBtn(m);
+          return m;
+        },
+        cycleDialogueMode: () => {
+          const m = audio.cycleDialogueMode();
+          syncDlgModeBtn(m);
+          return m;
+        },
+        getState: () => ({
+          curTime,
+          totalDuration: TOTAL_DURATION,
+          playing,
+          activeCutIdx,
+          totalCuts: cuts.length,
+          supportsHalfFloat,
+          activeCardId,
+          activeSubtitle: activeSubtitleText,
+          stems: audio.getStemStates(),
+        }),
       };
 
       syncChromeHeight();

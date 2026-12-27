@@ -1,18 +1,19 @@
 // =========================================================================
-// MASTER TRAILER AUDIO MIXER (2:17 / 137.0s — 4-Stem Code-Only Architecture)
+// MASTER TRAILER AUDIO MIXER (2:18 / 138.0s — 4-Stem Code-Only Architecture)
 // Coordinates four independently engineered code-only audio stems:
-//   1. BGM      (audio_bgm.js)      — Full 2:17 orchestral & choir score
-//   2. Ambience (audio_ambience.js) — Per-cut procedural natural soundscapes
+//   1. BGM      (audio_bgm.js)      — Full 2:18 orchestral, ocarina & choir score
+//   2. Ambience (audio_ambience.js) — Per-cut & timed environmental soundscapes
 //   3. SFX      (audio_sfx.js)      — Timeline-synced cinematic hits & foley
-//   4. Dialogue (audio_dialogue.js) — 14-line narrator voice + BGM ducking
+//   4. Dialogue (audio_dialogue.js) — 15-line narrator (EN / JA / Formant) + ducking
+// Shared Space: Multi-Tap Stereo Early Reflections + 4.2s Cathedral Reverb
 // =========================================================================
 
-import { BgmEngine } from './audio_bgm.js?v=6.0';
-import { AmbienceEngine } from './audio_ambience.js?v=6.0';
-import { SfxEngine } from './audio_sfx.js?v=6.0';
-import { DialogueEngine, TRAILER_DIALOGUE } from './audio_dialogue.js?v=6.0';
+import { BgmEngine } from './audio_bgm.js?v=6.1';
+import { AmbienceEngine } from './audio_ambience.js?v=6.1';
+import { SfxEngine } from './audio_sfx.js?v=6.1';
+import { DialogueEngine, TRAILER_DIALOGUE, VOICE_MODES } from './audio_dialogue.js?v=6.1';
 
-export { TRAILER_DIALOGUE };
+export { TRAILER_DIALOGUE, VOICE_MODES };
 
 export class TrailerAudio {
   constructor() {
@@ -29,6 +30,7 @@ export class TrailerAudio {
     this.ambience = null;
     this.sfx = null;
     this.dialogue = null;
+    this.dialogueMode = 'en';
 
     this.stems = {
       bgm:      { enabled: true, volume: 0.78 },
@@ -36,6 +38,46 @@ export class TrailerAudio {
       sfx:      { enabled: true, volume: 0.86 },
       dialogue: { enabled: true, volume: 0.92 },
     };
+  }
+
+  _buildEarlyReflections(ctx, inputNode, outputNode) {
+    // 8-tap asymmetric stereo concert-hall early reflections (11ms - 68ms)
+    const taps = [
+      { time: 0.011, gain: 0.24, pan: -0.62, lp: 4600 },
+      { time: 0.016, gain: 0.21, pan:  0.58, lp: 4400 },
+      { time: 0.023, gain: 0.18, pan: -0.42, lp: 3900 },
+      { time: 0.031, gain: 0.16, pan:  0.76, lp: 3500 },
+      { time: 0.039, gain: 0.14, pan: -0.78, lp: 3100 },
+      { time: 0.048, gain: 0.12, pan:  0.34, lp: 2800 },
+      { time: 0.057, gain: 0.10, pan: -0.28, lp: 2500 },
+      { time: 0.068, gain: 0.09, pan:  0.52, lp: 2200 },
+    ];
+    const erMix = ctx.createGain();
+    erMix.gain.value = 0.42;
+    erMix.connect(outputNode);
+
+    taps.forEach((tap) => {
+      const delay = ctx.createDelay(0.12);
+      delay.delayTime.value = tap.time;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = tap.lp;
+      const g = ctx.createGain();
+      g.gain.value = tap.gain;
+
+      inputNode.connect(delay);
+      delay.connect(lp);
+      lp.connect(g);
+
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.value = tap.pan;
+        g.connect(p);
+        p.connect(erMix);
+      } else {
+        g.connect(erMix);
+      }
+    });
   }
 
   enable() {
@@ -52,8 +94,8 @@ export class TrailerAudio {
 
       const highWarmth = ctx.createBiquadFilter();
       highWarmth.type = 'highshelf';
-      highWarmth.frequency.value = 5000;
-      highWarmth.gain.value = -2.0;
+      highWarmth.frequency.value = 5200;
+      highWarmth.gain.value = -1.8;
 
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
@@ -69,16 +111,21 @@ export class TrailerAudio {
       comp.connect(this.master);
       this.master.connect(ctx.destination);
 
-      // Shared 4.2s Cathedral / Concert-Hall Convolution Reverb
+      // Shared Spatial Bus: Multi-Tap Early Reflections + 4.2s Cathedral Late Reverb
+      const spatialSend = ctx.createGain();
+      spatialSend.gain.value = 1.0;
+      this._buildEarlyReflections(ctx, spatialSend, masterEq);
+
       const irLen = Math.floor(ctx.sampleRate * 4.2);
       const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
       for (let ch = 0; ch < 2; ch++) {
         const d = ir.getChannelData(ch);
         let lp1 = 0, lp2 = 0;
+        const preSamples = Math.floor(ctx.sampleRate * (0.032 + ch * 0.004));
         for (let i = 0; i < irLen; i++) {
           const tNorm = i / irLen;
-          const preDelay = i < ctx.sampleRate * 0.026 ? (i / (ctx.sampleRate * 0.026)) : 1.0;
-          const env = Math.pow(1 - tNorm, 2.8) * preDelay;
+          const preDelay = i < preSamples ? (i / preSamples) : 1.0;
+          const env = Math.pow(1 - tNorm, 2.75) * preDelay;
           const w = (Math.random() * 2 - 1) * env;
           lp1 = lp1 * 0.72 + w * 0.28;
           lp2 = lp2 * 0.65 + lp1 * 0.35;
@@ -88,7 +135,8 @@ export class TrailerAudio {
       const reverb = ctx.createConvolver();
       reverb.buffer = ir;
       const revGain = ctx.createGain();
-      revGain.gain.value = 0.58;
+      revGain.gain.value = 0.54;
+      spatialSend.connect(reverb);
       reverb.connect(revGain);
       revGain.connect(masterEq);
 
@@ -113,12 +161,13 @@ export class TrailerAudio {
       }
 
       // Instantiate the 4 independent code-only stems
-      this.bgm = new BgmEngine(ctx, masterEq, reverb, this.pinkBuf);
-      this.ambience = new AmbienceEngine(ctx, masterEq, reverb, this.noiseBuf, this.pinkBuf);
-      this.sfx = new SfxEngine(ctx, masterEq, reverb, this.noiseBuf, this.pinkBuf);
-      this.dialogue = new DialogueEngine(ctx, masterEq, reverb, this.pinkBuf, (ducked) => {
+      this.bgm = new BgmEngine(ctx, masterEq, spatialSend, this.pinkBuf, this.noiseBuf);
+      this.ambience = new AmbienceEngine(ctx, masterEq, spatialSend, this.noiseBuf, this.pinkBuf);
+      this.sfx = new SfxEngine(ctx, masterEq, spatialSend, this.noiseBuf, this.pinkBuf);
+      this.dialogue = new DialogueEngine(ctx, masterEq, spatialSend, this.pinkBuf, (ducked) => {
         if (this.bgm) this.bgm.setDucking(ducked);
       });
+      this.dialogue.setVoiceMode(this.dialogueMode);
 
       this._applyAllStems();
     }
@@ -154,12 +203,30 @@ export class TrailerAudio {
     return this.setStemEnabled(name, !this.stems[name].enabled);
   }
 
+  setDialogueMode(mode) {
+    if (!VOICE_MODES.includes(mode)) return this.dialogueMode;
+    this.dialogueMode = mode;
+    if (this.dialogue) this.dialogue.setVoiceMode(mode);
+    return this.dialogueMode;
+  }
+
+  cycleDialogueMode() {
+    const idx = VOICE_MODES.indexOf(this.dialogueMode);
+    const next = VOICE_MODES[(idx + 1) % VOICE_MODES.length];
+    return this.setDialogueMode(next);
+  }
+
+  getDialogueMode() {
+    return this.dialogue ? this.dialogue.getVoiceMode() : this.dialogueMode;
+  }
+
   getStemStates() {
     return {
       bgm: this.stems.bgm.enabled,
       ambience: this.stems.ambience.enabled,
       sfx: this.stems.sfx.enabled,
       dialogue: this.stems.dialogue.enabled,
+      dialogueMode: this.getDialogueMode(),
     };
   }
 

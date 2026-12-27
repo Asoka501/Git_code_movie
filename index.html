@@ -296,6 +296,23 @@
       box-shadow: inset 0 0 0 1px rgba(248, 222, 142, 0.35);
     }
 
+    .stem-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .stem-btn {
+      padding: 4px 8px;
+      font-size: clamp(0.68rem, 0.64rem + 0.16vw, 0.76rem);
+      letter-spacing: 0.02em;
+    }
+    .stem-btn[aria-pressed="false"] {
+      opacity: 0.48;
+      background: rgba(14, 18, 26, 0.65);
+      border-color: rgba(230, 195, 104, 0.24);
+    }
+
     .scrub-wrap {
       flex: 1 1 230px;
       display: flex;
@@ -371,10 +388,17 @@
         <button id="lockCutBtn" type="button" aria-pressed="false" title="現在のカットを単体ループ固定 (R)">🔁 カット固定: OFF</button>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
+      <div class="stem-group" role="group" aria-label="音声4ステム個別切替">
+        <button id="stemBgmBtn" class="stem-btn" type="button" aria-pressed="true" title="BGM オン／オフ">🎵 BGM</button>
+        <button id="stemAmbBtn" class="stem-btn" type="button" aria-pressed="true" title="環境音 オン／オフ">🌿 環境音</button>
+        <button id="stemSfxBtn" class="stem-btn" type="button" aria-pressed="true" title="効果音 オン／オフ">⚔️ 効果音</button>
+        <button id="stemDlgBtn" class="stem-btn" type="button" aria-pressed="true" title="セリフ オン／オフ">🎙️ セリフ</button>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
       <div class="scrub-wrap">
         <label for="scrub" class="visually-hidden">再生位置</label>
-        <input id="scrub" type="range" min="0" max="117" step="0.02" value="0" />
-        <span id="timeLabel">0:00 / 1:57</span>
+        <input id="scrub" type="range" min="0" max="137" step="0.02" value="0" />
+        <span id="timeLabel">0:00 / 2:17</span>
       </div>
       <span role="separator" aria-orientation="vertical"></span>
       <button id="fsBtn" type="button" aria-pressed="false" title="全画面切替 (F)">⛶ 全画面</button>
@@ -417,25 +441,40 @@
       buildCutTwilightCrag,
       buildCutTitleFinale,
     } from './cuts_finale_batch3.js?v=5.1';
-    import { TrailerAudio } from './audio.js?v=5.0';
+    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=6.0';
 
-    const CUT_DURATION = 9.0;
-    const TOTAL_DURATION = CUT_DURATION * 13; // 117.0s (Full 13-cut 3D VFX Official Trailer)
+    // Exact 2:17 (137.0s) cinematic timeline aligned to the reference trailer's acts & hits
+    const CUT_TIMELINE = [
+      { start: 0.0,   end: 10.0,  duration: 10.0 }, // 01 Alpine Cloud-Sea Opening
+      { start: 10.0,  end: 20.0,  duration: 10.0 }, // 02 Hyrule Castle & Meadow
+      { start: 20.0,  end: 30.0,  duration: 10.0 }, // 03 Great Deku Tree & Sacred Grove
+      { start: 30.0,  end: 38.0,  duration: 8.0  }, // 04 Forest Waterfall & Three Riders
+      { start: 38.0,  end: 48.0,  duration: 10.0 }, // 05 Blood Moon Over Gothic Spires
+      { start: 48.0,  end: 61.0,  duration: 13.0 }, // 06 Ruined Castle & Calamity Fire
+      { start: 61.0,  end: 74.0,  duration: 13.0 }, // 07 Hooded Hero & Dawn Precipice
+      { start: 74.0,  end: 84.0,  duration: 10.0 }, // 08 Badlands & Luminous Mushroom Cavern
+      { start: 84.0,  end: 95.0,  duration: 11.0 }, // 09 Volcanic Lava Cavern & Demon King
+      { start: 95.0,  end: 104.0, duration: 9.0  }, // 10 Flooded Water Shrine
+      { start: 104.0, end: 113.0, duration: 9.0  }, // 11 Twilight Crag & Horned Beast
+      { start: 113.0, end: 123.0, duration: 10.0 }, // 12 Sky Islands Archipelago
+      { start: 123.0, end: 137.0, duration: 14.0 }, // 13 THE LEGEND OF ZELDA Title Finale
+    ];
+    const TOTAL_DURATION = CUT_TIMELINE[CUT_TIMELINE.length - 1].end; // 137.0s (2:17)
 
+    function getCutSlotAtTime(t) {
+      const clamped = Math.max(0, Math.min(TOTAL_DURATION - 0.001, t));
+      for (let i = 0; i < CUT_TIMELINE.length; i++) {
+        if (clamped < CUT_TIMELINE[i].end) return { idx: i, ...CUT_TIMELINE[i] };
+      }
+      const last = CUT_TIMELINE.length - 1;
+      return { idx: last, ...CUT_TIMELINE[last] };
+    }
+
+    // Master subtitle track synced directly to the 2:17 narrator dialogue cues
     const SUBTITLES = [
-      { t0: 1.2,   t1: 7.6,   text: 'はるか古の物語──' },
-      { t0: 10.2,  t1: 16.6,  text: '遥かなるハイラル王国' },
-      { t0: 19.2,  t1: 25.6,  text: '世界は　変わりゆく' },
-      { t0: 28.2,  t1: 34.6,  text: '運命に導かれし者たち' },
-      { t0: 37.2,  t1: 43.6,  text: '紅き月が昇るとき' },
-      { t0: 46.2,  t1: 52.6,  text: '厄災の炎が　大地を覆う' },
-      { t0: 55.2,  t1: 61.6,  text: 'されど　光は消えず' },
-      { t0: 64.2,  t1: 70.6,  text: '未知なる大地を越えて' },
-      { t0: 73.2,  t1: 79.6,  text: '闇の王が　目覚める' },
-      { t0: 82.2,  t1: 88.6,  text: '伝説の聖三角　“トライフォース”' },
-      { t0: 91.2,  t1: 97.6,  text: '抗えぬ脅威に　立ち向かえ' },
-      { t0: 100.2, t1: 106.6, text: 'そして──時は来た' },
-      // Cut 13 (108.0..117.0): 3D Forged Golden Metallic Title Finale speaks for itself!
+      { t0: 1.8, t1: 7.8, text: 'はるか古の物語──' },
+      ...TRAILER_DIALOGUE.map((d) => ({ t0: d.t0, t1: d.t1, text: `${d.ja}
+${d.en}` })),
     ];
 
     const canvas = document.getElementById('glCanvas');
@@ -708,6 +747,26 @@
     lockCutBtn.addEventListener('click', toggleLockCut);
     fsBtn.addEventListener('click', toggleFullscreen);
 
+    [
+      ['stemBgmBtn', 'bgm', 'BGM'],
+      ['stemAmbBtn', 'ambience', '環境音'],
+      ['stemSfxBtn', 'sfx', '効果音'],
+      ['stemDlgBtn', 'dialogue', 'セリフ'],
+    ].forEach(([btnId, stemKey, label]) => {
+      const el = document.getElementById(btnId);
+      if (!el) return;
+      el.addEventListener('click', () => {
+        if (!audio.enabled) {
+          audio.enable();
+          syncAudioBtn(true);
+          audioToast.classList.add('hidden');
+        }
+        const on = audio.toggleStem(stemKey);
+        el.setAttribute('aria-pressed', String(on));
+        liveStatus.textContent = `${label}: ${on ? 'ON' : 'OFF'}`;
+      });
+    });
+
     scrub.addEventListener('pointerdown', () => { isScrubbing = true; });
     window.addEventListener('pointerup', () => { isScrubbing = false; });
     window.addEventListener('pointercancel', () => { isScrubbing = false; });
@@ -745,7 +804,8 @@
         const idx = e.key === '0' ? 9 : Number(e.key) - 1;
         if (idx < cuts.length) {
           e.preventDefault();
-          seekTo(idx * CUT_DURATION + (playing ? 0.25 : 4.2));
+          const slot = CUT_TIMELINE[idx];
+          seekTo(slot.start + (playing ? 0.25 : slot.duration * 0.48));
         }
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active !== scrub && !controls.contains(active)) {
         e.preventDefault();
@@ -772,11 +832,12 @@
     }
 
     function renderAt(t) {
-      const idx = Math.min(cuts.length - 1, Math.floor(t / CUT_DURATION));
+      const slot = getCutSlotAtTime(t);
+      const idx = Math.min(cuts.length - 1, slot.idx);
       const cut = cuts[idx];
-      const cutT0 = idx * CUT_DURATION;
-      const cutT1 = cutT0 + CUT_DURATION;
-      const localP = Math.max(0, Math.min(1, (t - cutT0) / CUT_DURATION));
+      const cutT0 = slot.start;
+      const cutT1 = slot.end;
+      const localP = Math.max(0, Math.min(1, (t - cutT0) / slot.duration));
 
       if (idx !== activeCutIdx) {
         activeCutIdx = idx;
@@ -849,7 +910,8 @@
         btn.textContent = cut.label;
         btn.title = `${cut.subtitle} (キー ${i + 1})`;
         btn.addEventListener('click', () => {
-          seekTo(i * CUT_DURATION + (playing ? 0.25 : 4.2));
+          const slot = CUT_TIMELINE[i];
+          seekTo(slot.start + (playing ? 0.25 : slot.duration * 0.48));
           liveStatus.textContent = `カット切替: ${cut.label}`;
         });
         chipsDiv.appendChild(btn);
@@ -867,7 +929,7 @@
         seekTo,
         pause: () => { if (playing) togglePlay(); },
         play: () => { if (!playing) togglePlay(); },
-        getState: () => ({ curTime, playing, activeCutIdx, totalCuts: cuts.length, supportsHalfFloat }),
+        getState: () => ({ curTime, totalDuration: TOTAL_DURATION, playing, activeCutIdx, totalCuts: cuts.length, supportsHalfFloat, stems: audio.getStemStates() }),
       };
 
       syncChromeHeight();
@@ -882,13 +944,16 @@
         lastTs = now;
 
         if (playing) {
-          const curIdx = Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION));
-          const cutStart = curIdx * CUT_DURATION;
-          const cutEnd = cutStart + CUT_DURATION;
+          const curSlot = getCutSlotAtTime(curTime);
+          const cutStart = curSlot.start;
+          const cutEnd = curSlot.end;
 
           curTime += dt;
           if (lockSingleCut) {
-            if (curTime >= cutEnd) curTime = cutStart + 0.01;
+            if (curTime >= cutEnd) {
+              curTime = cutStart + 0.01;
+              audio.onSeek(curTime);
+            }
           } else if (curTime >= TOTAL_DURATION) {
             curTime = 0;
             audio.onSeek(0);
@@ -907,7 +972,8 @@
         }
 
         try {
-          const activeCut = cuts[Math.min(cuts.length - 1, Math.floor(curTime / CUT_DURATION))];
+          const activeSlot = getCutSlotAtTime(curTime);
+          const activeCut = cuts[Math.min(cuts.length - 1, activeSlot.idx)];
           audio.update(curTime, activeCut.audioKey || activeCut.id, playing);
         } catch (err) {
           if (loggedErrors < 5) {

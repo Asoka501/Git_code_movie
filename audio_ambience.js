@@ -25,6 +25,8 @@ export class AmbienceEngine {
     if (reverbNode) this.revSend.connect(reverbNode);
 
     this.curCut = '';
+    this.wasBlackout = false;
+    this.activeProfile = { wind: 0.24, water: 0.08, rumble: 0.03 };
     this.lastBirdStep = -1;
     this.lastDripStep = -1;
     this.lastCrackleStep = -1;
@@ -89,6 +91,7 @@ export class AmbienceEngine {
 
   onSeek(t = 0) {
     this.curCut = '';
+    this.wasBlackout = false;
     this.lastBirdStep = -1;
     this.lastDripStep = -1;
     this.lastCrackleStep = -1;
@@ -415,21 +418,31 @@ export class AmbienceEngine {
         battle:    { wind: 0.24, water: 0.02, rumble: 0.14 },
       };
       const p = profiles[cutKey] || profiles.hyrule;
+      this.activeProfile = p;
       this.windGain.gain.setTargetAtTime(p.wind, now, 0.55);
       this.waterGain.gain.setTargetAtTime(p.water, now, 0.55);
       this.rumbleGain.gain.setTargetAtTime(p.rumble, now, 0.55);
     }
 
-    // Duck ambience cleanly during all 4 theatrical blackout pauses (0:44, 0:51, 1:01, 1:59-2:02)
+    // Duck ambience cleanly during all 4 theatrical blackout pauses & restore immediately on exit
     const inBlackout =
       (t >= 43.8 && t < 45.2) ||
       (t >= 50.4 && t < 52.6) ||
       (t >= 60.6 && t < 63.6) ||
       (t >= 119.3 && t < 122.5);
     if (inBlackout) {
-      this.windGain.gain.setTargetAtTime(0.03, now, 0.10);
-      this.waterGain.gain.setTargetAtTime(0.01, now, 0.10);
-      this.rumbleGain.gain.setTargetAtTime(0.05, now, 0.10);
+      if (!this.wasBlackout) {
+        this.wasBlackout = true;
+        this.windGain.gain.setTargetAtTime(0.03, now, 0.10);
+        this.waterGain.gain.setTargetAtTime(0.01, now, 0.10);
+        this.rumbleGain.gain.setTargetAtTime(0.05, now, 0.10);
+      }
+    } else if (this.wasBlackout) {
+      this.wasBlackout = false;
+      const p = this.activeProfile;
+      this.windGain.gain.setTargetAtTime(p.wind, now, 0.28);
+      this.waterGain.gain.setTargetAtTime(p.water, now, 0.28);
+      this.rumbleGain.gain.setTargetAtTime(p.rumble, now, 0.28);
     }
 
     // Gentle fade on 2:16.6 - 2:18.0 end slate
@@ -450,8 +463,8 @@ export class AmbienceEngine {
       }
     }
 
-    // Procedural environmental micro-events
-    if (cutKey === 'hyrule' || cutKey === 'deku') {
+    // Procedural environmental micro-events (suppressed during theatrical blackouts)
+    if (!inBlackout && (cutKey === 'hyrule' || cutKey === 'deku')) {
       const bStep = Math.floor(t / 1.9);
       if (bStep !== this.lastBirdStep) {
         this.lastBirdStep = bStep;
@@ -473,7 +486,7 @@ export class AmbienceEngine {
       }
     }
 
-    if (cutKey === 'ruins' || cutKey === 'lava' || cutKey === 'bloodmoon') {
+    if (!inBlackout && (cutKey === 'ruins' || cutKey === 'lava' || cutKey === 'bloodmoon')) {
       const cStep = Math.floor(t / 0.32);
       if (cStep !== this.lastCrackleStep) {
         this.lastCrackleStep = cStep;

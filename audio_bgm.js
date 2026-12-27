@@ -200,9 +200,9 @@ export class BgmEngine {
       // 1: 0:08 - 0:20 Pastoral Piano & Harp (Bb major / F major)
       { t0: 8, t1: 20, str: [46, 53, 58, 62, 65], choir: [58, 62, 65, 70], sub: 34, strG: 0.34, strF: 680, choirG: 0.14, subG: 0.04, mode: 'pastoral' },
       // 2: 0:20 - 0:30 Whispering World ("The world as we know it")
-      { t0: 20, t1: 30, str: [43, 50, 55, 58, 65], choir: [55, 58, 62, 67], sub: 31, strG: 0.36, strF: 580, choirG: 0.20, subG: 0.12, mode: 'mystery' },
+      { t0: 20, t1: 30.8, str: [43, 50, 55, 58, 65], choir: [55, 58, 62, 67], sub: 31, strG: 0.36, strF: 580, choirG: 0.20, subG: 0.12, mode: 'mystery' },
       // 3: 0:30 - 0:38 Dark Shift ("is changing") - Bb minor / B dim tension
-      { t0: 30, t1: 38, str: [34, 41, 46, 49, 53], choir: [46, 49, 53, 58], sub: 34, strG: 0.50, strF: 430, choirG: 0.28, subG: 0.26, mode: 'dark_shift' },
+      { t0: 30.8, t1: 38, str: [34, 41, 46, 49, 53], choir: [46, 49, 53, 58], sub: 34, strG: 0.50, strF: 430, choirG: 0.28, subG: 0.26, mode: 'dark_shift' },
       // 4: 0:38 - 0:48 Great Evil ("A great evil rises from the deep") - B minor / D
       { t0: 38, t1: 48, str: [35, 42, 47, 50, 54], choir: [47, 50, 54, 59], sub: 35, strG: 0.54, strF: 460, choirG: 0.36, subG: 0.28, mode: 'evil' },
       // 5: 0:48 - 1:01 Calamity & Ruin ("Soon all that we know will be lost")
@@ -216,9 +216,9 @@ export class BgmEngine {
       // 9: 1:35 - 1:47 Driving Battle Ostinato I (G minor / D minor + 1:43 Ocarina)
       { t0: 95, t1: 107, str: [38, 45, 50, 57, 62], choir: [57, 62, 65, 69], sub: 38, strG: 0.66, strF: 940, choirG: 0.52, subG: 0.22, mode: 'battle1' },
       // 10: 1:47 - 1:59 Rising Climax Surge (D -> F -> G -> A)
-      { t0: 107, t1: 119, str: [38, 45, 50, 54, 62], choir: [57, 62, 66, 69], sub: 38, strG: 0.72, strF: 1080, choirG: 0.58, subG: 0.26, mode: 'climax' },
+      { t0: 107, t1: 119.25, str: [38, 45, 50, 54, 62], choir: [57, 62, 66, 69], sub: 38, strG: 0.72, strF: 1080, choirG: 0.58, subG: 0.26, mode: 'climax' },
       // 11: 1:59 - 2:02.5 Dramatic Silence Drop ("And so it begins")
-      { t0: 119, t1: 122.5, str: [38, 45, 50, 53, 57], choir: [50, 53, 57, 62], sub: 26, strG: 0.04, strF: 260, choirG: 0.02, subG: 0.08, mode: 'silence' },
+      { t0: 119.25, t1: 122.5, str: [38, 45, 50, 53, 57], choir: [50, 53, 57, 62], sub: 26, strG: 0.04, strF: 260, choirG: 0.02, subG: 0.08, mode: 'silence' },
       // 12: 2:02.5 - 2:18 Grand Heroic Title Finale (F major / Bb / C / Eb / F)
       { t0: 122.5, t1: 138.5, str: [41, 48, 53, 57, 65], choir: [57, 60, 65, 72], sub: 29, strG: 0.78, strF: 1280, choirG: 0.64, subG: 0.28, mode: 'finale' },
     ];
@@ -234,7 +234,7 @@ export class BgmEngine {
       { t: 26.2, fn: () => { this._piano(67, 0.13, 3.6); this._piano(65, 0.12, 3.6, 0.9); } },
 
       // Dark Brass Braaams & Brooding Horns (0:30 - 0:58)
-      { t: 30.2, fn: () => { this._braaam(34, 0.34, 3.2); this._trombone(46, 0.20, 2.8, 0.08); this._timpani(34, 0.42, 2.4); } },
+      { t: 30.8, fn: () => { this._braaam(34, 0.34, 3.2); this._trombone(46, 0.20, 2.8, 0.08); this._timpani(34, 0.42, 2.4); } },
       { t: 36.4, fn: () => { this._braaam(38, 0.30, 2.8); this._timpani(38, 0.36, 2.2); } },
       { t: 40.5, fn: () => { this._horn(47, 0.19, 2.8); this._horn(50, 0.17, 2.6, 1.4); } },
       { t: 43.6, fn: () => { this._braaam(35, 0.38, 3.0); this._trombone(47, 0.22, 2.8); this._timpani(35, 0.46, 2.6); } },

@@ -457,7 +457,7 @@
     <div id="barBottom" class="letterbox" aria-hidden="true"></div>
 
     <div id="cutBadge" aria-hidden="true">
-      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V9 (SHOT 01/41) &bull;</span>
+      <span class="badge-kicker" id="cutBadgeKicker">3D VFX V10 (SHOT 01/41) &bull;</span>
       <strong id="cutBadgeTitle">01 雲海アルプス</strong>
     </div>
 
@@ -559,7 +559,7 @@
       buildCutHyruleTribes,
       buildCutBattleMontage,
     } from './cuts_montage_batch4.js?v=9.0';
-    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=9.0';
+    import { TrailerAudio, TRAILER_DIALOGUE } from './audio.js?v=10.0';
 
     // Exact 2:18 (138.0s) 42-Shot Fast-Cut Montage Timeline aligned 1-to-1 with official trailer acts, cards, blackouts & audio
     const SHOT_TIMELINE = [
@@ -890,6 +890,13 @@ ${d.en}` }));
 
     function toggleLockCut() {
       lockSingleCut = !lockSingleCut;
+      if (lockSingleCut) {
+        const curShot = getShotAtTime(curTime);
+        if (curShot.blackout) {
+          const nextVis = SHOT_TIMELINE.find((s, i) => i > curShot.idx && !s.blackout);
+          if (nextVis) seekTo(nextVis.start + 0.15);
+        }
+      }
       lockCutBtn.setAttribute('aria-pressed', String(lockSingleCut));
       lockCutBtn.textContent = lockSingleCut ? '🔂 カット固定: ON' : '🔁 カット固定: OFF';
       liveStatus.textContent = lockSingleCut ? '現在のカットを単体ループ固定しました' : `${cuts.length}カット連続再生に戻しました`;
@@ -1125,7 +1132,7 @@ ${d.en}` }));
       if (shot.idx !== activeShotIdx) {
         activeShotIdx = shot.idx;
         if (cutBadgeKicker) {
-          cutBadgeKicker.textContent = `3D VFX V9 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
+          cutBadgeKicker.textContent = `3D VFX V10 (SHOT ${String(shot.idx + 1).padStart(2, '0')}/${SHOT_TIMELINE.length}) •`;
         }
         cutBadgeTitle.textContent = shot.label;
 
@@ -1182,6 +1189,20 @@ ${d.en}` }));
           camera.position.x += sx;
           camera.position.y += sy;
         }
+        // Optical bloom flash pulse on lightning, explosions & sword-duel launch
+        let flashBoost = 0;
+        for (const [ft, fdur, famp] of [
+          [52.80, 0.32, 0.42], [55.80, 0.28, 0.36], [105.40, 0.28, 0.38],
+          [118.45, 0.35, 0.55], [122.50, 0.36, 0.50], [134.00, 0.45, 0.36],
+        ]) {
+          const dtf = t - ft;
+          if (dtf >= 0 && dtf < fdur) {
+            flashBoost = Math.max(flashBoost, Math.pow(1 - dtf / fdur, 1.8) * famp);
+          }
+        }
+        bloomPass.strength = cut.bloomStrength + flashBoost;
+      } else {
+        bloomPass.strength = cut.bloomStrength;
       }
       composer.render();
 

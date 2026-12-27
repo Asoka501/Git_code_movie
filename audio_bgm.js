@@ -295,10 +295,12 @@ export class BgmEngine {
         this._horn(67, 0.25, 1.0, 0.8);
         this._horn(69, 0.26, 1.2, 1.6);
         this._horn(70, 0.28, 2.6, 2.4);
-        // Soaring upper counter-melody (6th / 3rd harmony & descant)
-        this._horn(72, 0.17, 1.3, 0.4);
-        this._horn(74, 0.18, 1.4, 1.5);
-        this._horn(77, 0.20, 2.2, 2.4);
+        // Soaring upper counter-melody + heroic low-brass octave unison reinforcement
+        this._trombone(53, 0.22, 1.4, 0.0);
+        this._trombone(58, 0.24, 2.4, 2.4);
+        this._horn(72, 0.19, 1.3, 0.4);
+        this._horn(74, 0.20, 1.4, 1.5);
+        this._horn(77, 0.22, 2.4, 2.4);
       } },
       // 2:10.4: Noble Eb / C Progression + Counter-Melody + Pre-Cadence Cymbal Roll
       { t: 130.4, fn: () => {
@@ -750,7 +752,9 @@ export class BgmEngine {
       const tau = sec.mode === 'silence' ? 0.08 : 0.65;
       this.strings.forEach((trio, i) => {
         const hz = this._hz(sec.str[i]);
-        trio.forEach((o) => o.frequency.setTargetAtTime(hz, now, tau));
+        // Staggered orchestral legato portamento (cellos anchor first, violins bloom smoothly)
+        const voiceTau = sec.mode === 'silence' ? 0.08 : tau * (0.78 + i * 0.14);
+        trio.forEach((o) => o.frequency.setTargetAtTime(hz, now, voiceTau));
       });
       this.choirVoices.forEach((pair, i) => {
         const hz = this._hz(sec.choir[i]);

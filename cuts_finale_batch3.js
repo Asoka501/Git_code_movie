@@ -1157,7 +1157,10 @@ export function buildCutLavaThrone(renderer) {
 
       const ease = p * p * (3 - 2 * p);
       if (shotMode === 'power_close') {
-        // 1:28-1:31 "Power" — Dramatic close low-angle surge onto Ganondorf & molten fires
+        // 1:28-1:31 "Power" — Dramatic close low-angle surge with intense volcanic rim-backlight
+        throneBackLight.intensity = 52.0 + Math.sin(t * 5.0) * 8.0;
+        magmaLightL.intensity = 38.0 + Math.sin(t * 7.5 + 1.0) * 5.0;
+        magmaLightR.intensity = 38.0 + Math.cos(t * 6.8 + 2.3) * 5.0;
         camera.position.set(
           THREE.MathUtils.lerp(-1.4, 0.8, ease),
           THREE.MathUtils.lerp(3.6, 4.7, ease),
@@ -1538,9 +1541,14 @@ export function buildCutTitleFinale(renderer) {
   sweepLight.position.set(-5.0, 2.4, 6.0);
   scene.add(sweepLight);
 
-  const rimTeal = new THREE.PointLight(0x46d8ff, 16.0, 26, 1.3);
-  rimTeal.position.set(0, -1.5, -5.5);
+  const rimTeal = new THREE.PointLight(0x2ee8c8, 22.0, 28, 1.25);
+  rimTeal.position.set(0, -2.6, -4.6);
   scene.add(rimTeal);
+
+  // Theatrical emerald-cyan under-glow spotlight emerging from darkness (official 2:06-2:16 look)
+  const bottomSpot = new THREE.PointLight(0x1fd4b8, 0.0, 22, 1.35);
+  bottomSpot.position.set(0, -4.2, 2.2);
+  scene.add(bottomSpot);
 
   const coreGoldGlow = new THREE.PointLight(0xffd464, 14.0, 20, 1.4);
   coreGoldGlow.position.set(0, 1.2, -2.5);
@@ -1679,10 +1687,12 @@ export function buildCutTitleFinale(renderer) {
     ctx.strokeStyle = 'rgba(255, 245, 200, 0.72)';
     ctx.strokeText('Z  E  L  D  A', w * 0.5, h * 0.58);
 
-    ctx.shadowBlur = 10;
-    ctx.font = '600 38px "Noto Serif CJK JP", "Hiragino Mincho ProN", Georgia, serif';
-    ctx.fillStyle = '#e8dbb6';
-    ctx.fillText('映 画 『 ゼ ル ダ の 伝 説 』', w * 0.5, h * 0.88);
+    ctx.shadowBlur = 12;
+    ctx.textAlign = 'right';
+    ctx.font = '600 44px "Noto Serif CJK JP", "Hiragino Mincho ProN", Georgia, serif';
+    ctx.fillStyle = '#d4c398';
+    ctx.fillText('ゼルダの伝説', w * 0.82, h * 0.88);
+    ctx.textAlign = 'center';
   });
 
   const titleMat = new THREE.MeshBasicMaterial({
@@ -1742,8 +1752,16 @@ export function buildCutTitleFinale(renderer) {
       for (const ray of godRays) ray.material.uniforms.uTime.value = t;
 
       const ease = p * p * (3 - 2 * p);
+      // Theatrical emergence from darkness (2:06 -> 2:09) with emerald-teal bottom spotlight
+      const emerge = Math.min(1, p / 0.24);
+      const emergeEase = emerge * emerge * (3 - 2 * emerge);
+      keyLight.intensity = THREE.MathUtils.lerp(0.15, 2.9, emergeEase);
+      sweepLight.intensity = THREE.MathUtils.lerp(1.2, 16.5, emergeEase);
+      bottomSpot.intensity = THREE.MathUtils.lerp(2.0, 20.0, emergeEase) + Math.sin(t * 1.8) * 2.2;
+      rimTeal.intensity = THREE.MathUtils.lerp(6.0, 24.0, emergeEase);
+      titleMat.opacity = Math.min(1, Math.max(0, (p - 0.06) / 0.22));
       sweepLight.position.set(THREE.MathUtils.lerp(-7.0, 7.0, ease), 2.4 + Math.sin(t * 0.9) * 0.5, 6.2);
-      coreGoldGlow.intensity = 13.0 + Math.sin(t * 2.4) * 3.0;
+      coreGoldGlow.intensity = THREE.MathUtils.lerp(1.5, 14.0, emergeEase) + Math.sin(t * 2.4) * 3.0;
 
       crestGrp.position.y = 0.62 + Math.sin(t * 1.5) * 0.08;
       emblemGrp.rotation.y = THREE.MathUtils.lerp(-0.18, 0.0, ease);

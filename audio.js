@@ -8,10 +8,10 @@
 // Shared Space: Multi-Tap Stereo Early Reflections + 4.2s Cathedral Reverb
 // =========================================================================
 
-import { BgmEngine } from './audio_bgm.js?v=6.1';
-import { AmbienceEngine } from './audio_ambience.js?v=6.1';
-import { SfxEngine } from './audio_sfx.js?v=6.1';
-import { DialogueEngine, TRAILER_DIALOGUE, VOICE_MODES } from './audio_dialogue.js?v=6.1';
+import { BgmEngine } from './audio_bgm.js?v=8.0';
+import { AmbienceEngine } from './audio_ambience.js?v=8.0';
+import { SfxEngine } from './audio_sfx.js?v=8.0';
+import { DialogueEngine, TRAILER_DIALOGUE, VOICE_MODES } from './audio_dialogue.js?v=8.0';
 
 export { TRAILER_DIALOGUE, VOICE_MODES };
 
